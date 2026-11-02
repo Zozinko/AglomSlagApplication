@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AglomGraphQL.Api.Services;
 
-public class SlagModeQueryService
+public partial class SlagModeQueryService
 {
     private readonly IDbContextFactory<SlagModeContext> _contextFactory;
     private readonly CurrentActor _actor;
@@ -31,10 +31,17 @@ public class SlagModeQueryService
         return await SlagModeOutputReader.Guides(context, _actor);
     }
 
-    public async Task<List<CalcVariantOutput>> GetCalcVariantsAsync()
+    public async Task<CalcVariantPageOutput> GetCalcVariantsAsync(int page = 1, int pageSize = 20,
+        bool? isImport = null, DateTime? dateFrom = null, DateTime? dateTo = null, int? bfId = null, int? userId = null)
     {
+        if (page < 1 || pageSize is < 1 or > 100)
+            throw new ApiException(PublicErrorCodes.ValidationFailed, "page должен быть от 1, pageSize — от 1 до 100.");
+        if ((dateFrom.HasValue && dateFrom.Value.Kind != DateTimeKind.Utc) ||
+            (dateTo.HasValue && dateTo.Value.Kind != DateTimeKind.Utc) ||
+            (dateFrom.HasValue && dateTo.HasValue && dateFrom.Value >= dateTo.Value))
+            throw new ApiException(PublicErrorCodes.ValidationFailed, "Период задаётся в UTC: dateFrom должен быть раньше исключительной границы dateTo.");
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await SlagModeOutputReader.Variants(context, _actor);
+        return await SlagModeOutputReader.VariantPage(context, _actor, page, pageSize, isImport, dateFrom, dateTo, bfId, userId);
     }
 
     public async Task<CalcVariantOutput?> GetCalcVariantByIdAsync(int variantId)
@@ -147,9 +154,10 @@ public class SlagModeQueryService
 
     // ========== CALC VARIANT CRUD ==========
 
-    public async Task<CalcVariantOutput> AddCalcVariantAsync(CalcVariantInput input, List<ComponentVariantInput> components)
+    public async Task<CalcVariantOutput> AddCalcVariantAsync(CalcVariantInput input, List<ComponentVariantInput>? components)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+        components ??= [];
         await ValidateVariant(context, input, components);
         var bf = await context.BlastFurnaces.FindAsync(input.BfId)
             ?? throw new ApiException(PublicErrorCodes.ReferenceNotFound, "Печь не найдена.");
@@ -199,24 +207,76 @@ public class SlagModeQueryService
             }).ToList()
         };
 
+        if (input.Snapshot != null)
+        {
+            var snapshot = VariantSnapshots.Clone(input.Snapshot);
+            if (snapshot.PeriodKind != SlagModeSolver.DTOs.Periods.PeriodKind.Base)
+                throw VariantSnapshots.Error("Новый проект создаётся операцией createProjectVariant.");
+            snapshot.Source.SourceVariantId = null;
+            snapshot.Source.SourceRevision = null;
+            snapshot.Source.ComparisonBaseVariantId = null;
+            snapshot.Source.ComparisonBaseRevision = null;
+            snapshot.Source.Kind = "manual";
+            variant.SnapshotJson = VariantSnapshots.Serialize(snapshot);
+            variant.CalculationJson = VariantCalculations.ForSave(snapshot, input.Calculation);
+            VariantSnapshots.ProjectLegacyColumns(variant, snapshot);
+            variant.ComponentVariants = [];
+        }
         context.CalcVariants.Add(variant);
         await context.SaveChangesAsync();
         return (await SlagModeOutputReader.Variants(context, _actor, variant.VariantId)).Single();
     }
 
-    public async Task<CalcVariantOutput?> UpdateCalcVariantAsync(int variantId, CalcVariantInput input, List<ComponentVariantInput> components)
+    public async Task<CalcVariantOutput?> UpdateCalcVariantAsync(int variantId, CalcVariantInput input, List<ComponentVariantInput>? components, int? expectedVersion = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var variant = await context.CalcVariants
             .Include(v => v.ComponentVariants)
             .FirstOrDefaultAsync(v => v.VariantId == variantId && (_actor.Admin || v.UserId == _actor.UserId));
 
-        if (variant == null) return null;
+        if (variant == null)
+        {
+            await RejectStaleDeletedVersion(context, variantId, expectedVersion);
+            return null;
+        }
 
         if (variant.IsImport)
             throw new ApiException("IMPORTED_DATA_READ_ONLY", "Импортированный оригинал доступен только для чтения.");
 
+        RequireExpectedVersion(variant, expectedVersion);
+        context.Entry(variant).Property(x => x.Revision).OriginalValue = expectedVersion!.Value;
+        components ??= [];
+        if (variant.SnapshotJson != null && input.Snapshot is null)
+            throw VariantSnapshots.Error("Вариант содержит полный снимок: передайте snapshot целиком, чтобы сохранить все данные.");
         await ValidateVariant(context, input, components);
+        string? snapshotJson = null;
+        if (input.Snapshot != null)
+        {
+            var snapshot = VariantSnapshots.Clone(input.Snapshot);
+            if (variant.SnapshotJson != null)
+            {
+                var original = VariantSnapshots.Read(variant.SnapshotJson);
+                VariantSnapshots.PreserveExtensions(original, snapshot);
+                if (original.PeriodKind != snapshot.PeriodKind)
+                    throw VariantSnapshots.Error("Вид существующего периода менять нельзя.");
+                if (original.PeriodKind == SlagModeSolver.DTOs.Periods.PeriodKind.Project &&
+                    System.Text.Json.JsonSerializer.Serialize(original.Baseline, VariantSnapshots.Json) != System.Text.Json.JsonSerializer.Serialize(snapshot.Baseline, VariantSnapshots.Json))
+                    throw VariantSnapshots.Error("Замороженную фактическую базу проекта менять нельзя.");
+                snapshot.Source = VariantSnapshots.Clone(original.Source);
+            }
+            else
+            {
+                if (snapshot.PeriodKind != SlagModeSolver.DTOs.Periods.PeriodKind.Base)
+                    throw VariantSnapshots.Error("Преобразование старого варианта создаёт базовый снимок; проект создаётся createProjectVariant.");
+                snapshot.Source.SourceVariantId = null;
+                snapshot.Source.SourceRevision = null;
+                snapshot.Source.ComparisonBaseVariantId = null;
+                snapshot.Source.ComparisonBaseRevision = null;
+                snapshot.Source.Kind = "manual";
+            }
+            snapshotJson = VariantSnapshots.Serialize(snapshot);
+        }
+        var calculationJson = VariantCalculations.ForSave(snapshotJson is null ? null : VariantSnapshots.Read(snapshotJson), input.Calculation, variant.CalculationJson);
         variant.BfId = input.BfId;
         variant.CalcDate = input.CalcDate;
         variant.VariantName = input.VariantName;
@@ -241,6 +301,7 @@ public class SlagModeQueryService
         variant.CiTiContent = input.CiTiContent;
         variant.CiCrContent = input.CiCrContent;
 
+        variant.CalculationJson = calculationJson;
         context.ComponentVariants.RemoveRange(variant.ComponentVariants);
 
         variant.ComponentVariants = components.Select(c => new ComponentVariant
@@ -259,19 +320,31 @@ public class SlagModeQueryService
             TiO2Content = c.TiO2Content
         }).ToList();
 
+        if (snapshotJson != null)
+        {
+            variant.SnapshotJson = snapshotJson;
+            VariantSnapshots.ProjectLegacyColumns(variant, VariantSnapshots.Read(snapshotJson));
+            variant.ComponentVariants = [];
+        }
         await context.SaveChangesAsync();
         return (await SlagModeOutputReader.Variants(context, _actor, variant.VariantId)).Single();
     }
 
-    public async Task<bool> DeleteCalcVariantAsync(int variantId)
+    public async Task<bool> DeleteCalcVariantAsync(int variantId, int? expectedVersion = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var variant = await context.CalcVariants.SingleOrDefaultAsync(v => v.VariantId == variantId && (_actor.Admin || v.UserId == _actor.UserId));
-        if (variant == null) return false;
+        if (variant == null)
+        {
+            await RejectStaleDeletedVersion(context, variantId, expectedVersion);
+            return false;
+        }
 
         if (variant.IsImport)
             throw new ApiException("IMPORTED_DATA_DELETE_FORBIDDEN", "Удаление импортированного оригинала запрещено.");
 
+        RequireExpectedVersion(variant, expectedVersion);
+        context.Entry(variant).Property(x => x.Revision).OriginalValue = expectedVersion!.Value;
         if (await context.CalcVariants.AnyAsync(v => v.ParentId == variantId))
             throw new ApiException(PublicErrorCodes.ReferenceConflict, "У варианта есть дочерние варианты.");
 
@@ -288,11 +361,24 @@ public class SlagModeQueryService
     private async Task ValidateVariant(SlagModeContext context, CalcVariantInput input,
         List<ComponentVariantInput> components)
     {
+        if (input.Calculation != null && input.Snapshot is null)
+            throw VariantSnapshots.Error("Результат полного расчёта требует полного snapshot входных данных.");
         if (input.IsImport)
             throw new ApiException(PublicErrorCodes.ValidationFailed, "Признак импорта назначается сервером при импорте файла.");
         ValidateName(input.VariantName);
         if (input.CalcDate.Kind != DateTimeKind.Utc)
             throw new ApiException(PublicErrorCodes.ValidationFailed, "Дата расчёта должна быть задана в UTC.");
+        if (input.Snapshot != null)
+        {
+            VariantSnapshots.Validate(input.Snapshot);
+            if (components.Count != 0) throw VariantSnapshots.Error("Полный снимок содержит материалы; components должен быть пустым.");
+        }
+        else
+        {
+            foreach (var property in typeof(CalcVariantInput).GetProperties().Where(p => p.PropertyType == typeof(float?)))
+                if (property.GetValue(input) is not float value || !float.IsFinite(value))
+                    throw VariantSnapshots.Error($"Для старого контракта требуется конечное значение {property.Name}.");
+        }
         if (components.Select(c => c.ComponentId).Distinct().Count() != components.Count)
             throw new ApiException(PublicErrorCodes.ValidationFailed, "Компоненты варианта должны иметь уникальные ID.");
         foreach (var component in components) ValidateName(component.ComponentName);

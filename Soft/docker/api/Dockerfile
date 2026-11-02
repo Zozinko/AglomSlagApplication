@@ -8,6 +8,7 @@ COPY AglomSlagServer/AglomSlagServer.slnx AglomSlagServer/
 COPY AglomSlagServer/*.csproj AglomSlagServer/
 COPY DBStructure/*.csproj DBStructure/
 COPY SlagModeSolver/SlagModeSolver.csproj SlagModeSolver/
+COPY ReportImport/ReportImport.csproj ReportImport/
 
 RUN dotnet restore AglomSlagServer/AglomSlagServer.slnx
 

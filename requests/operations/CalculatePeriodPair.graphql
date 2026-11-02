@@ -1,0 +1,17 @@
+mutation CalculatePeriodPair($input: ScenarioSnapshotV1Input!) {
+  calculatePeriodPair(input: $input) {
+    modelVersion inputHash resultJson
+    base { balance { oreRate slagMass } finalSlag { eta1450 } }
+    project {
+      balance { oreRate slagMass }
+      finalSlag { eta1450 tempAt7Poise tempAt25Poise polytherm { temperatureC viscosityPoise } }
+      primarySlag {
+        startMeltingTemperature meltingTemperature lowerCohesiveZoneTemperature cohesiveZoneHeight directReductionDegree
+        polytherm { temperatureC viscosityPoise }
+      }
+    }
+    calculatedProject { productivityTDay coke { rateKgPerTHm } hotMetal { s ti } }
+    deltas { path unit baseValue projectValue delta }
+    diagnostics { severity code path message }
+  }
+}

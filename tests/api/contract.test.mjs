@@ -6,13 +6,13 @@ import { document, example, expectErrors, graphql, operation } from './helpers.m
 
 const EXPECTED_ROOT_FIELDS = {
   query: [
-    'hello', 'blastFurnaces', 'componentGuides', 'calcVariants', 'calcVariantById',
+    'hello', 'blastFurnaces', 'componentGuides', 'calcVariants', 'calcVariantById', 'variantHistory', 'referenceDefaultSettings',
   ],
   mutation: [
     'calculateAglom', 'calculateSlagMode', 'addBlastFurnace', 'updateBlastFurnace',
     'deleteBlastFurnace', 'addComponentGuide', 'updateComponentGuide',
-    'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant',
-    'login', 'logout', 'changePassword',
+    'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant',
+    'login', 'logout', 'changePassword', 'calculatePeriodPair',
   ],
 };
 
@@ -47,8 +47,8 @@ test('Public SDL matches the documented schema', async () => {
   const actualMutation = parseRootFields(sdl, 'Mutation');
   assert.deepEqual([...actualQuery].sort(), [...EXPECTED_ROOT_FIELDS.query].sort());
   assert.deepEqual([...actualMutation].sort(), [...EXPECTED_ROOT_FIELDS.mutation].sort());
-  assert.equal(actualQuery.length, 5);
-  assert.equal(actualMutation.length, 14);
+  assert.equal(actualQuery.length, 7);
+  assert.equal(actualMutation.length, 16);
 });
 
 test('hello query returns the documented readiness string', async () => {

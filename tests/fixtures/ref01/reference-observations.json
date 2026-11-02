@@ -1,0 +1,27 @@
+{
+  "fixtureVersion": 1,
+  "purpose": "user-accepted-reference-oracle",
+  "source": "REF-00 integration-tests.log, 2026-10-31, LegacyPeriodCalculator; not the AglomSlag DLL",
+  "printedDecimalPlaces": 6,
+  "unchanged": {
+    "baseEta1450Poise": 9.233046,
+    "projectEta1450Poise": 9.233046,
+    "baseCokeKgPerTHm": 489.1,
+    "projectCokeKgPerTHm": 489.1
+  },
+  "natural-gas-plus-10": {
+    "projectCokeKgPerTHm": 481.1,
+    "projectProductivityTDay": 3367.93,
+    "projectEta1450Poise": 9.117645,
+    "projectHotMetalSMassPct": 0.01925
+  },
+  "acceptance": {
+    "acceptedBy": "user",
+    "date": "2026-11-02",
+    "scope": "reference calculations are the expected behavior for this project",
+    "precision": "observations transcribed from six-decimal REF-00 log; future Core oracles should retain full double precision",
+    "absoluteTolerance": 5e-07
+  },
+  "acceptedReference": true,
+  "oracle": "user-accepted-reference-core"
+}

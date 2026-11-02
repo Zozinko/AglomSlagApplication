@@ -1,0 +1,1404 @@
+{
+  "schemaVersion": 1,
+  "scope": "REF-01 mapping catalogue with REF-02 full snapshot and REF-08 reviewed revision/calculation/history contracts; source inventory regression plus behavioral API/PostgreSQL checks",
+  "referenceSource": "SlagRegimeDPMultiperiod_1.26.09.03_PostgreSQL/Core Models.cs and LegacyAgx.cs, inspected 2026-11-02",
+  "currentModels": {
+    "CalcVariant": {
+      "path": "Soft/DBStructure/Entities/SlagMode/CalcVariant.cs",
+      "properties": {
+        "VariantId": "int",
+        "UserId": "int",
+        "BfId": "int",
+        "CalcDate": "DateTime",
+        "SaveTime": "DateTime?",
+        "VariantName": "string",
+        "IsImport": "bool",
+        "Revision": "int",
+        "CalculationJson": "string?",
+        "SnapshotJson": "string?",
+        "CokeConsumption": "float?",
+        "CokeSContent": "float?",
+        "CokeAshAmount": "float?",
+        "CokeAshCaOContent": "float?",
+        "CokeAshSiO2Content": "float?",
+        "CokeAshAl2O3Content": "float?",
+        "CokeAshMgOContent": "float?",
+        "SlagSContent": "float?",
+        "SlagCaOContent": "float?",
+        "SlagSiO2Content": "float?",
+        "SlagTiO2Content": "float?",
+        "SlagAl2O3Content": "float?",
+        "SlagMgOContent": "float?",
+        "CiTemperature": "float?",
+        "CiSiContent": "float?",
+        "CiSContent": "float?",
+        "CiMnContent": "float?",
+        "CiCContent": "float?",
+        "CiTiContent": "float?",
+        "CiCrContent": "float?",
+        "BlastFurnace": "BlastFurnace",
+        "ParentId": "int?",
+        "Parent": "CalcVariant?",
+        "Children": "List<CalcVariant>",
+        "ComponentVariants": "List<ComponentVariant>"
+      }
+    },
+    "ComponentVariant": {
+      "path": "Soft/DBStructure/Entities/SlagMode/ComponentVariant.cs",
+      "properties": {
+        "VariantId": "int",
+        "ComponentId": "int",
+        "ComponentName": "string",
+        "Consumption": "float",
+        "FeContent": "float",
+        "SiO2Content": "float",
+        "Al2O3Content": "float",
+        "CaOContent": "float",
+        "MgOContent": "float",
+        "SContent": "float",
+        "MnOContent": "float",
+        "TiO2Content": "float",
+        "CalcVariant": "CalcVariant",
+        "ComponentGuide": "ComponentGuide"
+      }
+    },
+    "CalcVariantInput": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Inputs/SlagMode/CalcVariantInput.cs",
+      "properties": {
+        "BfId": "int",
+        "UserId": "int",
+        "CalcDate": "DateTime",
+        "VariantName": "string",
+        "IsImport": "bool",
+        "Calculation": "CalculationSnapshotV1?",
+        "Snapshot": "ScenarioSnapshotV1?",
+        "CokeConsumption": "float?",
+        "CokeSContent": "float?",
+        "CokeAshAmount": "float?",
+        "CokeAshCaOContent": "float?",
+        "CokeAshSiO2Content": "float?",
+        "CokeAshAl2O3Content": "float?",
+        "CokeAshMgOContent": "float?",
+        "SlagSContent": "float?",
+        "SlagCaOContent": "float?",
+        "SlagSiO2Content": "float?",
+        "SlagTiO2Content": "float?",
+        "SlagAl2O3Content": "float?",
+        "SlagMgOContent": "float?",
+        "CiTemperature": "float?",
+        "CiSiContent": "float?",
+        "CiSContent": "float?",
+        "CiMnContent": "float?",
+        "CiCContent": "float?",
+        "CiTiContent": "float?",
+        "CiCrContent": "float?"
+      }
+    },
+    "ComponentVariantInput": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Inputs/SlagMode/ComponentVariantInput.cs",
+      "properties": {
+        "ComponentId": "int",
+        "ComponentName": "string",
+        "Consumption": "float",
+        "FeContent": "float",
+        "SiO2Content": "float",
+        "Al2O3Content": "float",
+        "CaOContent": "float",
+        "MgOContent": "float",
+        "SContent": "float",
+        "MnOContent": "float",
+        "TiO2Content": "float"
+      }
+    },
+    "CalcVariantOutput": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Outputs/CalcVariantOutput.cs",
+      "properties": {
+        "Revision": "int",
+        "VariantId": "int",
+        "UserId": "int",
+        "BfId": "int",
+        "CalcDate": "DateTime",
+        "SaveTime": "DateTime?",
+        "VariantName": "string",
+        "IsImport": "bool",
+        "SnapshotJson": "string?",
+        "Calculation": "CalculationSnapshotV1?",
+        "Snapshot": "ScenarioSnapshotV1?",
+        "CokeConsumption": "float?",
+        "CokeSContent": "float?",
+        "CokeAshAmount": "float?",
+        "CokeAshCaOContent": "float?",
+        "CokeAshSiO2Content": "float?",
+        "CokeAshAl2O3Content": "float?",
+        "CokeAshMgOContent": "float?",
+        "SlagSContent": "float?",
+        "SlagCaOContent": "float?",
+        "SlagSiO2Content": "float?",
+        "SlagTiO2Content": "float?",
+        "SlagAl2O3Content": "float?",
+        "SlagMgOContent": "float?",
+        "CiTemperature": "float?",
+        "CiSiContent": "float?",
+        "CiSContent": "float?",
+        "CiMnContent": "float?",
+        "CiCContent": "float?",
+        "CiTiContent": "float?",
+        "CiCrContent": "float?",
+        "ParentId": "int?",
+        "BlastFurnace": "BlastFurnaceReference",
+        "Parent": "CalcVariantReference?",
+        "Children": "List<CalcVariantReference>",
+        "ComponentVariants": "List<ComponentVariantOutput>"
+      }
+    },
+    "ComponentVariantOutput": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Outputs/ComponentVariantOutput.cs",
+      "properties": {
+        "VariantId": "int",
+        "ComponentId": "int",
+        "ComponentName": "string",
+        "Consumption": "float",
+        "FeContent": "float",
+        "SiO2Content": "float",
+        "Al2O3Content": "float",
+        "CaOContent": "float",
+        "MgOContent": "float",
+        "SContent": "float",
+        "MnOContent": "float",
+        "TiO2Content": "float",
+        "ComponentGuide": "ComponentGuideReference?",
+        "CalcVariant": "CalcVariantReference"
+      }
+    },
+    "InputDataModel": {
+      "path": "Soft/SlagModeSolver/DTOs/InputDataModel.cs",
+      "properties": {
+        "Coke": "InputDataCoke",
+        "Iron": "InputDataIron",
+        "Slag": "InputDataSlag",
+        "Components": "List<Material>"
+      }
+    },
+    "InputDataCoke": {
+      "path": "Soft/SlagModeSolver/DTOs/InputDataCoke.cs",
+      "properties": {
+        "Consumption": "double",
+        "Sulfur": "double",
+        "AshAmount": "double",
+        "AshCaOFraction": "double",
+        "AshSiO2Fraction": "double",
+        "AshAl2O3Fraction": "double",
+        "AshMgOFraction": "double"
+      }
+    },
+    "InputDataIron": {
+      "path": "Soft/SlagModeSolver/DTOs/InputDataIron.cs",
+      "properties": {
+        "Si": "double",
+        "S": "double",
+        "Mn": "double",
+        "C": "double",
+        "Ti": "double",
+        "Cr": "double",
+        "Temp": "double"
+      }
+    },
+    "InputDataSlag": {
+      "path": "Soft/SlagModeSolver/DTOs/InputDataSlag.cs",
+      "properties": {
+        "S": "double",
+        "CaO": "double",
+        "SiO2": "double",
+        "TiO2": "double",
+        "Al2O3": "double",
+        "MgO": "double"
+      }
+    },
+    "Material": {
+      "path": "Soft/SlagModeSolver/DTOs/Material.cs",
+      "properties": {
+        "Sourcename": "string",
+        "Consumption": "double",
+        "Fe": "double",
+        "SiO2": "double",
+        "Al2O3": "double",
+        "CaO": "double",
+        "MgO": "double",
+        "S": "double",
+        "MnO": "double",
+        "TiO2": "double"
+      }
+    },
+    "ExtensibleDataV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ExtensibleDataV1",
+      "properties": {
+        "ExtensionData": "Dictionary<string,JsonElement>?"
+      }
+    },
+    "ChemicalCompositionV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ChemicalCompositionV1",
+      "properties": {
+        "Fe": "double?",
+        "FeO": "double?",
+        "Fe2O3": "double?",
+        "SiO2": "double?",
+        "Al2O3": "double?",
+        "CaO": "double?",
+        "MgO": "double?",
+        "MnO": "double?",
+        "TiO2": "double?",
+        "P": "double?",
+        "S": "double?",
+        "Zn": "double?",
+        "LossOnIgnition": "double?",
+        "H2O": "double?",
+        "Cr": "double?"
+      }
+    },
+    "BlastParametersV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "BlastParametersV1",
+      "properties": {
+        "FlowM3Min": "double?",
+        "PressureAti": "double?",
+        "TemperatureC": "double?",
+        "HumidityGm3": "double?",
+        "OxygenPct": "double?",
+        "NaturalGasM3PerTHm": "double?"
+      }
+    },
+    "TopGasCompositionV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "TopGasCompositionV1",
+      "properties": {
+        "CO": "double?",
+        "CO2": "double?",
+        "H2": "double?"
+      }
+    },
+    "HotMetalCompositionV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "HotMetalCompositionV1",
+      "properties": {
+        "Si": "double?",
+        "S": "double?",
+        "Mn": "double?",
+        "C": "double?",
+        "P": "double?",
+        "Ti": "double?",
+        "Cr": "double?"
+      }
+    },
+    "SlagCompositionV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "SlagCompositionV1",
+      "properties": {
+        "CaO": "double?",
+        "SiO2": "double?",
+        "Al2O3": "double?",
+        "MgO": "double?",
+        "S": "double?",
+        "TiO2": "double?",
+        "MnO": "double?",
+        "FeO": "double?"
+      }
+    },
+    "CokeDataV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "CokeDataV1",
+      "properties": {
+        "RateKgPerTHm": "double?",
+        "AshPct": "double?",
+        "SulfurPct": "double?",
+        "VolatilesPct": "double?",
+        "DurabilityM25": "double?",
+        "AbrasionM10": "double?",
+        "HotStrength": "double?",
+        "Reactivity": "double?",
+        "FractionOver80": "double?",
+        "AshComposition": "ChemicalCompositionV1"
+      }
+    },
+    "PeriodDataV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "PeriodDataV1",
+      "properties": {
+        "ProductivityTDay": "double?",
+        "SlagRateKgPerTHm": "double?",
+        "DustKgPerTHm": "double?",
+        "HotMetalTemperatureC": "double?",
+        "Name": "string",
+        "Blast": "BlastParametersV1",
+        "TopGas": "TopGasCompositionV1",
+        "HotMetal": "HotMetalCompositionV1",
+        "Slag": "SlagCompositionV1",
+        "Coke": "CokeDataV1",
+        "IronOreMaterials": "List<MaterialDataV1>",
+        "Fluxes": "List<MaterialDataV1>"
+      }
+    },
+    "MaterialDataV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "MaterialDataV1",
+      "properties": {
+        "Amount": "double?",
+        "MoisturePct": "double?",
+        "Reducibility": "double?",
+        "RowId": "string",
+        "ComponentGuideId": "int?",
+        "Name": "string",
+        "Composition": "ChemicalCompositionV1"
+      }
+    },
+    "DiagnosticLimitsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "DiagnosticLimitsV1",
+      "properties": {
+        "MinViscosity1450": "double?",
+        "NormalViscosity1450": "double?",
+        "MaxViscosity1450": "double?",
+        "MaxGradient7To25": "double?",
+        "MaxGradient1400To1500": "double?",
+        "DustFeOPct": "double?"
+      }
+    },
+    "ProjectBlastInputsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ProjectBlastInputsV1",
+      "properties": {
+        "PressureAti": "double?",
+        "TemperatureC": "double?",
+        "HumidityGm3": "double?",
+        "OxygenPct": "double?",
+        "NaturalGasM3PerTHm": "double?"
+      }
+    },
+    "ProjectHotMetalInputsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ProjectHotMetalInputsV1",
+      "properties": {
+        "Si": "double?",
+        "Mn": "double?",
+        "C": "double?",
+        "P": "double?",
+        "Ti": "double?",
+        "Cr": "double?"
+      }
+    },
+    "ProjectCokeInputsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ProjectCokeInputsV1",
+      "properties": {
+        "AshPct": "double?",
+        "SulfurPct": "double?",
+        "VolatilesPct": "double?",
+        "DurabilityM25": "double?",
+        "AbrasionM10": "double?",
+        "HotStrength": "double?",
+        "Reactivity": "double?",
+        "FractionOver80": "double?",
+        "AshComposition": "ChemicalCompositionV1"
+      }
+    },
+    "ProjectInputsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/PeriodDataV1.cs",
+      "className": "ProjectInputsV1",
+      "properties": {
+        "DustKgPerTHm": "double?",
+        "HotMetalTemperatureC": "double?",
+        "Blast": "ProjectBlastInputsV1",
+        "HotMetal": "ProjectHotMetalInputsV1",
+        "Coke": "ProjectCokeInputsV1",
+        "IronOreMaterials": "List<MaterialDataV1>",
+        "Fluxes": "List<MaterialDataV1>"
+      }
+    },
+    "ScenarioSnapshotV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/ScenarioSnapshotV1.cs",
+      "className": "ScenarioSnapshotV1",
+      "properties": {
+        "SchemaVersion": "int",
+        "PeriodKind": "PeriodKind",
+        "OreAmountMode": "OreAmountMode",
+        "Baseline": "PeriodDataV1",
+        "ProjectInputs": "ProjectInputsV1?",
+        "Coefficients": "FactorCoefficientsV1",
+        "Limits": "DiagnosticLimitsV1",
+        "Source": "SnapshotSourceV1",
+        "Values": "List<ValueProvenanceV1>",
+        "UserComment": "string?"
+      }
+    },
+    "FactorCoefficientsV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/ScenarioSnapshotV1.cs",
+      "className": "FactorCoefficientsV1",
+      "properties": {
+        "Version": "string?",
+        "Coke": "List<FactorCoefficientV1>",
+        "Productivity": "List<FactorCoefficientV1>"
+      }
+    },
+    "FactorCoefficientV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/ScenarioSnapshotV1.cs",
+      "className": "FactorCoefficientV1",
+      "properties": {
+        "Key": "string",
+        "Value": "double?"
+      }
+    },
+    "SnapshotSourceV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/ScenarioSnapshotV1.cs",
+      "className": "SnapshotSourceV1",
+      "properties": {
+        "SourceId": "string?",
+        "BatchId": "string?",
+        "Period": "string?",
+        "DatePrecision": "string?",
+        "TemplateVersion": "string?",
+        "Kind": "string",
+        "FileName": "string?",
+        "FileSha256": "string?",
+        "Description": "string?",
+        "SourceVariantId": "int?",
+        "SourceRevision": "int?",
+        "ComparisonBaseVariantId": "int?",
+        "ComparisonBaseRevision": "int?"
+      }
+    },
+    "ValueProvenanceV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/ScenarioSnapshotV1.cs",
+      "className": "ValueProvenanceV1",
+      "properties": {
+        "Path": "string",
+        "Origin": "ValueOrigin",
+        "Value": "double?",
+        "Reason": "string?"
+      }
+    },
+    "CalcVariantReference": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Outputs/CalcVariantReference.cs",
+      "properties": {
+        "Revision": "int",
+        "VariantId": "int",
+        "UserId": "int",
+        "BfId": "int",
+        "CalcDate": "DateTime",
+        "SaveTime": "DateTime?",
+        "VariantName": "string",
+        "IsImport": "bool",
+        "CokeConsumption": "float?",
+        "CokeSContent": "float?",
+        "CokeAshAmount": "float?",
+        "CokeAshCaOContent": "float?",
+        "CokeAshSiO2Content": "float?",
+        "CokeAshAl2O3Content": "float?",
+        "CokeAshMgOContent": "float?",
+        "SlagSContent": "float?",
+        "SlagCaOContent": "float?",
+        "SlagSiO2Content": "float?",
+        "SlagTiO2Content": "float?",
+        "SlagAl2O3Content": "float?",
+        "SlagMgOContent": "float?",
+        "CiTemperature": "float?",
+        "CiSiContent": "float?",
+        "CiSContent": "float?",
+        "CiMnContent": "float?",
+        "CiCContent": "float?",
+        "CiTiContent": "float?",
+        "CiCrContent": "float?",
+        "ParentId": "int?"
+      }
+    },
+    "CalculationSnapshotV1": {
+      "path": "Soft/SlagModeSolver/DTOs/Periods/CalculationSnapshotV1.cs",
+      "properties": {
+        "ModelVersion": "string",
+        "InputHash": "string",
+        "ResultJson": "string"
+      }
+    },
+    "VariantHistory": {
+      "path": "Soft/DBStructure/Entities/SlagMode/VariantHistory.cs",
+      "properties": {
+        "VariantId": "int",
+        "Revision": "int",
+        "OwnerUserId": "int",
+        "ChangedAt": "DateTime",
+        "Operation": "string",
+        "MetadataJson": "string",
+        "SnapshotJson": "string?",
+        "ComponentsJson": "string",
+        "CalculationJson": "string?"
+      }
+    },
+    "VariantHistoryOutput": {
+      "path": "Soft/AglomSlagServer/GraphQL/Types/Outputs/VariantHistoryOutput.cs",
+      "properties": {
+        "VariantId": "int",
+        "Revision": "int",
+        "ChangedAt": "DateTime",
+        "Operation": "string",
+        "MetadataJson": "string",
+        "SnapshotJson": "string?",
+        "ComponentsJson": "string",
+        "Calculation": "CalculationSnapshotV1?"
+      }
+    }
+  },
+  "periodFields": [
+    {
+      "referencePath": "Name",
+      "unit": "text",
+      "role": "input",
+      "storage": "CalcVariant.VariantName",
+      "dllInput": null,
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "PeriodDataV1.Name"
+    },
+    {
+      "referencePath": "ProductivityTDay",
+      "unit": "t/day",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "PeriodDataV1.ProductivityTDay"
+    },
+    {
+      "referencePath": "SlagRateKgPerTHm",
+      "unit": "kg/tHM",
+      "role": "measured-base",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "PeriodDataV1.SlagRateKgPerTHm"
+    },
+    {
+      "referencePath": "DustKgPerTHm",
+      "unit": "kg/tHM",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "PeriodDataV1.DustKgPerTHm"
+    },
+    {
+      "referencePath": "HotMetalTemperatureC",
+      "unit": "degC",
+      "role": "input",
+      "storage": "CalcVariant.CiTemperature",
+      "dllInput": "InputDataIron.Temp",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "PeriodDataV1.HotMetalTemperatureC"
+    },
+    {
+      "referencePath": "Blast.FlowM3Min",
+      "unit": "m3/min",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.FlowM3Min"
+    },
+    {
+      "referencePath": "Blast.PressureAti",
+      "unit": "ati-gauge",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.PressureAti"
+    },
+    {
+      "referencePath": "Blast.TemperatureC",
+      "unit": "degC",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.TemperatureC"
+    },
+    {
+      "referencePath": "Blast.HumidityGm3",
+      "unit": "g/m3",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.HumidityGm3"
+    },
+    {
+      "referencePath": "Blast.OxygenPct",
+      "unit": "vol%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.OxygenPct"
+    },
+    {
+      "referencePath": "Blast.NaturalGasM3PerTHm",
+      "unit": "m3/tHM",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "BlastParametersV1.NaturalGasM3PerTHm"
+    },
+    {
+      "referencePath": "TopGas.CO",
+      "unit": "vol%",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "TopGasCompositionV1.CO"
+    },
+    {
+      "referencePath": "TopGas.CO2",
+      "unit": "vol%",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "TopGasCompositionV1.CO2"
+    },
+    {
+      "referencePath": "TopGas.H2",
+      "unit": "vol%",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "TopGasCompositionV1.H2"
+    },
+    {
+      "referencePath": "HotMetal.Si",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CiSiContent",
+      "dllInput": "InputDataIron.Si",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "HotMetalCompositionV1.Si"
+    },
+    {
+      "referencePath": "HotMetal.S",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.CiSContent",
+      "dllInput": "InputDataIron.S",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "HotMetalCompositionV1.S"
+    },
+    {
+      "referencePath": "HotMetal.Mn",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CiMnContent",
+      "dllInput": "InputDataIron.Mn",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "HotMetalCompositionV1.Mn"
+    },
+    {
+      "referencePath": "HotMetal.C",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CiCContent",
+      "dllInput": "InputDataIron.C",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "HotMetalCompositionV1.C"
+    },
+    {
+      "referencePath": "HotMetal.P",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "HotMetalCompositionV1.P"
+    },
+    {
+      "referencePath": "HotMetal.Ti",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.CiTiContent",
+      "dllInput": "InputDataIron.Ti",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "HotMetalCompositionV1.Ti"
+    },
+    {
+      "referencePath": "HotMetal.Fe",
+      "unit": "mass%",
+      "role": "derived-not-input",
+      "storage": null,
+      "dllInput": null,
+      "note": "100-minus-impurities-reference-formula",
+      "snapshot": null
+    },
+    {
+      "referencePath": "Slag.CaO",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagCaOContent",
+      "dllInput": "InputDataSlag.CaO",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.CaO"
+    },
+    {
+      "referencePath": "Slag.SiO2",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagSiO2Content",
+      "dllInput": "InputDataSlag.SiO2",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.SiO2"
+    },
+    {
+      "referencePath": "Slag.Al2O3",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagAl2O3Content",
+      "dllInput": "InputDataSlag.Al2O3",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.Al2O3"
+    },
+    {
+      "referencePath": "Slag.MgO",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagMgOContent",
+      "dllInput": "InputDataSlag.MgO",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.MgO"
+    },
+    {
+      "referencePath": "Slag.S",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagSContent",
+      "dllInput": "InputDataSlag.S",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.S"
+    },
+    {
+      "referencePath": "Slag.TiO2",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.SlagTiO2Content",
+      "dllInput": "InputDataSlag.TiO2",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "SlagCompositionV1.TiO2"
+    },
+    {
+      "referencePath": "Slag.MnO",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "SlagCompositionV1.MnO"
+    },
+    {
+      "referencePath": "Slag.FeO",
+      "unit": "mass%",
+      "role": "measured-base/computed-project",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "SlagCompositionV1.FeO"
+    },
+    {
+      "referencePath": "Slag.Basicity",
+      "unit": "1",
+      "role": "derived-not-input",
+      "storage": null,
+      "dllInput": null,
+      "note": "CaO/SiO2; JsonIgnore-in-current-reference",
+      "snapshot": null
+    },
+    {
+      "referencePath": "Coke.RateKgPerTHm",
+      "unit": "kg/tHM",
+      "role": "measured-base/computed-project",
+      "storage": "CalcVariant.CokeConsumption",
+      "dllInput": "InputDataCoke.Consumption",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "CokeDataV1.RateKgPerTHm"
+    },
+    {
+      "referencePath": "Coke.AshPct",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeAshAmount",
+      "dllInput": "InputDataCoke.AshAmount",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "CokeDataV1.AshPct"
+    },
+    {
+      "referencePath": "Coke.SulfurPct",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeSContent",
+      "dllInput": "InputDataCoke.Sulfur",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "CokeDataV1.SulfurPct"
+    },
+    {
+      "referencePath": "Coke.VolatilesPct",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.VolatilesPct"
+    },
+    {
+      "referencePath": "Coke.DurabilityM25",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.DurabilityM25"
+    },
+    {
+      "referencePath": "Coke.AbrasionM10",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.AbrasionM10"
+    },
+    {
+      "referencePath": "Coke.HotStrength",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.HotStrength"
+    },
+    {
+      "referencePath": "Coke.Reactivity",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.Reactivity"
+    },
+    {
+      "referencePath": "Coke.FractionOver80",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "CokeDataV1.FractionOver80"
+    },
+    {
+      "referencePath": "Coke.AshComposition.Fe",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Fe"
+    },
+    {
+      "referencePath": "Coke.AshComposition.FeO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.FeO"
+    },
+    {
+      "referencePath": "Coke.AshComposition.Fe2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Fe2O3"
+    },
+    {
+      "referencePath": "Coke.AshComposition.SiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeAshSiO2Content",
+      "dllInput": "InputDataCoke.AshSiO2Fraction",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.SiO2"
+    },
+    {
+      "referencePath": "Coke.AshComposition.Al2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeAshAl2O3Content",
+      "dllInput": "InputDataCoke.AshAl2O3Fraction",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.Al2O3"
+    },
+    {
+      "referencePath": "Coke.AshComposition.CaO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeAshCaOContent",
+      "dllInput": "InputDataCoke.AshCaOFraction",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.CaO"
+    },
+    {
+      "referencePath": "Coke.AshComposition.MgO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "CalcVariant.CokeAshMgOContent",
+      "dllInput": "InputDataCoke.AshMgOFraction",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.MgO"
+    },
+    {
+      "referencePath": "Coke.AshComposition.MnO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.MnO"
+    },
+    {
+      "referencePath": "Coke.AshComposition.TiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.TiO2"
+    },
+    {
+      "referencePath": "Coke.AshComposition.P",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.P"
+    },
+    {
+      "referencePath": "Coke.AshComposition.S",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.S"
+    },
+    {
+      "referencePath": "Coke.AshComposition.Zn",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Zn"
+    },
+    {
+      "referencePath": "Coke.AshComposition.LossOnIgnition",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.LossOnIgnition"
+    },
+    {
+      "referencePath": "Coke.AshComposition.H2O",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.H2O"
+    },
+    {
+      "referencePath": "Coke.AshComposition.Cr",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Cr"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Name",
+      "unit": "text",
+      "role": "input",
+      "storage": "ComponentVariant.ComponentName",
+      "dllInput": "Material.Sourcename",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "MaterialDataV1.Name"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Amount",
+      "unit": "kg/tHM-base; fraction-project",
+      "role": "input",
+      "storage": "ComponentVariant.Consumption",
+      "dllInput": "Material.Consumption",
+      "note": "legacy-has-no-explicit-material-kind-or-amount-mode",
+      "snapshot": "MaterialDataV1.Amount"
+    },
+    {
+      "referencePath": "IronOreMaterials[].MoisturePct",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "MaterialDataV1.MoisturePct"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Reducibility",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "MaterialDataV1.Reducibility"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.Fe",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.FeContent",
+      "dllInput": "Material.Fe",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.Fe"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.FeO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.FeO"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.Fe2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Fe2O3"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.SiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.SiO2Content",
+      "dllInput": "Material.SiO2",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.SiO2"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.Al2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.Al2O3Content",
+      "dllInput": "Material.Al2O3",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.Al2O3"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.CaO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.CaOContent",
+      "dllInput": "Material.CaO",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.CaO"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.MgO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.MgOContent",
+      "dllInput": "Material.MgO",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.MgO"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.MnO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.MnOContent",
+      "dllInput": "Material.MnO",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.MnO"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.TiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.TiO2Content",
+      "dllInput": "Material.TiO2",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.TiO2"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.P",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.P"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.S",
+      "unit": "mass%",
+      "role": "input",
+      "storage": "ComponentVariant.SContent",
+      "dllInput": "Material.S",
+      "note": "direct-values-no-unit-conversion",
+      "snapshot": "ChemicalCompositionV1.S"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.Zn",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Zn"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.LossOnIgnition",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.LossOnIgnition"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.H2O",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.H2O"
+    },
+    {
+      "referencePath": "IronOreMaterials[].Composition.Cr",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Cr"
+    },
+    {
+      "referencePath": "Fluxes[].Name",
+      "unit": "text",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "MaterialDataV1.Name"
+    },
+    {
+      "referencePath": "Fluxes[].Amount",
+      "unit": "kg/tHM",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "legacy-has-no-explicit-material-kind-or-amount-mode",
+      "snapshot": "MaterialDataV1.Amount"
+    },
+    {
+      "referencePath": "Fluxes[].MoisturePct",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "MaterialDataV1.MoisturePct"
+    },
+    {
+      "referencePath": "Fluxes[].Reducibility",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "MaterialDataV1.Reducibility"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.Fe",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Fe"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.FeO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.FeO"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.Fe2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Fe2O3"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.SiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.SiO2"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.Al2O3",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Al2O3"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.CaO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.CaO"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.MgO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.MgO"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.MnO",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.MnO"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.TiO2",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.TiO2"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.P",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.P"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.S",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.S"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.Zn",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Zn"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.LossOnIgnition",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.LossOnIgnition"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.H2O",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.H2O"
+    },
+    {
+      "referencePath": "Fluxes[].Composition.Cr",
+      "unit": "mass%",
+      "role": "input",
+      "storage": null,
+      "dllInput": null,
+      "note": "missing-in-current-contract",
+      "snapshot": "ChemicalCompositionV1.Cr"
+    }
+  ],
+  "agxDocumentFields": {
+    "Base": "period",
+    "Project": "period",
+    "Coefficients": "coefficient-snapshot",
+    "Limits": "diagnostic-limit-snapshot",
+    "UserComment": "user-text",
+    "Comments": "service-provenance"
+  },
+  "ourOnlyFields": [
+    {
+      "storage": "CalcVariant.CiCrContent",
+      "dllInput": "InputDataIron.Cr",
+      "unit": "mass%",
+      "role": "input"
+    }
+  ],
+  "valueOrigins": [
+    "Missing",
+    "Measured",
+    "UserInput",
+    "LegacyUnknown",
+    "Assumed",
+    "Derived"
+  ]
+}

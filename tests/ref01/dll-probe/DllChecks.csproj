@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><UseAppHost>false</UseAppHost><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="UBFBaseLibrary"><HintPath>../../../Soft/MathLibs/UBFBaseLibrary.dll</HintPath></Reference>
+    <Reference Include="UBFCalculationLibrary"><HintPath>../../../Soft/MathLibs/UBFCalculationLibrary.dll</HintPath></Reference>
+    <None Include="../../fixtures/ref01/historical-base.json" Link="fixtures/historical-base.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/ref01/calculation-method-cells.json" Link="fixtures/calculation-method-cells.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

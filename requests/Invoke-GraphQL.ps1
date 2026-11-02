@@ -9,10 +9,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Hello', 'BlastFurnaces', 'ComponentGuides', 'CalcVariants', 'CalcVariantById',
-        'CalculateAglom', 'CalculateSlagMode', 'AddBlastFurnace', 'UpdateBlastFurnace',
+    [ValidateSet('Hello', 'BlastFurnaces', 'ComponentGuides', 'CalcVariants', 'CalcVariantById', 'VariantHistory',
+        'CalculateAglom', 'CalculateSlagMode', 'CalculatePeriodPair', 'ReferenceDefaultSettings', 'AddBlastFurnace', 'UpdateBlastFurnace',
         'DeleteBlastFurnace', 'AddComponentGuide', 'UpdateComponentGuide', 'DeleteComponentGuide',
-        'AddCalcVariant', 'UpdateCalcVariant', 'DeleteCalcVariant', 'Login', 'Logout', 'ChangePassword')]
+        'AddCalcVariant', 'UpdateCalcVariant', 'DeleteCalcVariant', 'CreateProjectVariant', 'Login', 'Logout', 'ChangePassword')]
     [string]$Operation,
     [string]$VariablesPath,
     [object]$Variables,

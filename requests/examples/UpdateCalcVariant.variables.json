@@ -40,5 +40,6 @@
       "mnOContent": 0.19,
       "tiO2Content": 0.24
     }
-  ]
+  ],
+  "expectedVersion": 1
 }

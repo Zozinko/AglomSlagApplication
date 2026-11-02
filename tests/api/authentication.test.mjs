@@ -71,14 +71,20 @@ test('SEC-02: mixed login, aliases, fragments and operation selection cannot run
   rejected(await rawGraphql('query Open { __typename } query Hidden { hello }', {}, undefined, { operationName: 'Hidden' }));
 });
 
-test('HTTP GraphQL UI and schema are public; GET business queries still require JWT', async () => {
+test('HTTP workspace login, GraphQL IDE and schema are public; GET business queries still require JWT', async () => {
   const ui = await fetch(endpoint(), { headers: { accept: 'text/html' } });
   assert.equal(ui.status, 200);
   assert.match(ui.headers.get('content-type'), /text\/html/);
   assert.ok((await ui.text()).length > 100);
   const root = await fetch(new URL('/', endpoint()), { headers: { accept: 'text/html' } });
   assert.equal(root.status, 200);
-  assert.match(new URL(root.url).pathname, /^\/graphql\/?$/);
+  assert.equal(root.redirected, false, 'the workspace is served directly at /');
+  assert.equal(new URL(root.url).pathname, '/');
+  assert.match(root.headers.get('content-type'), /text\/html/);
+  const workspace = await root.text();
+  assert.match(workspace, /<form\b[^>]*\bid=["']login["']/i);
+  assert.match(workspace, /<input\b[^>]*\btype=["']password["']/i);
+  assert.match(workspace, /<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\/app\.js["']/i);
   const schema = await fetch(endpoint() + '?sdl');
   assert.equal(schema.status, 200);
   const sdl = await schema.text();

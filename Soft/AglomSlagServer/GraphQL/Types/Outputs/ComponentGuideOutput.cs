@@ -16,6 +16,5 @@ public sealed class ComponentGuideOutput
     public float SContent { get; set; }
     public float MnOContent { get; set; }
     public float TiO2Content { get; set; }
-    public List<ComponentVariantOutput> ComponentVariants { get; set; } = [];
 }
 

@@ -46,6 +46,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DBStructure\DBStructure.csproj" />
+    <ProjectReference Include="..\ReportImport\ReportImport.csproj" />
     <ProjectReference Include="..\SlagModeSolver\SlagModeSolver.csproj" />
   </ItemGroup>
 

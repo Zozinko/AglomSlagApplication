@@ -7,8 +7,18 @@ type Query {
   hello: String!
   blastFurnaces: [BlastFurnace!]! @cost(weight: "10")
   componentGuides: [ComponentGuide!]! @cost(weight: "10")
-  calcVariants: [CalcVariant!]! @cost(weight: "10")
+  calcVariants(
+    page: Int! = 1
+    pageSize: Int! = 20
+    isImport: Boolean
+    dateFrom: DateTime
+    dateTo: DateTime
+    bfId: Int
+    userId: Int
+  ): CalcVariantPage! @cost(weight: "10")
   calcVariantById(variantId: Int!): CalcVariant @cost(weight: "10")
+  variantHistory(variantId: Int!): [VariantHistoryOutput!]! @cost(weight: "10")
+  referenceDefaultSettings: ReferenceSettingsPresetV1!
 }
 
 type Mutation {
@@ -27,16 +37,19 @@ type Mutation {
   updateComponentGuide(componentId: Int!, input: ComponentGuideInput!): ComponentGuide
     @cost(weight: "10")
   deleteComponentGuide(componentId: Int!): Boolean! @cost(weight: "10")
-  addCalcVariant(
-    input: CalcVariantInput!
-    components: [ComponentVariantInput!]!
-  ): CalcVariant! @cost(weight: "10")
+  addCalcVariant(input: CalcVariantInput!, components: [ComponentVariantInput!]): CalcVariant!
+    @cost(weight: "10")
   updateCalcVariant(
     variantId: Int!
     input: CalcVariantInput!
-    components: [ComponentVariantInput!]!
+    components: [ComponentVariantInput!]
+    expectedVersion: Int
   ): CalcVariant @cost(weight: "10")
-  deleteCalcVariant(variantId: Int!): Boolean! @cost(weight: "10")
+  createProjectVariant(sourceVariantId: Int!, name: String!): CalcVariant!
+    @cost(weight: "10")
+  deleteCalcVariant(variantId: Int!, expectedVersion: Int): Boolean!
+    @cost(weight: "10")
+  calculatePeriodPair(input: ScenarioSnapshotV1Input!): ReferenceCalculationResultV1!
 }
 
 type AglomCalculationResult {
@@ -68,7 +81,6 @@ type AglomComponentResult {
 type BlastFurnace {
   bfId: Int!
   bfName: String!
-  calcVariants: [CalcVariantReference!]!
 }
 
 type BlastFurnaceReference {
@@ -76,7 +88,30 @@ type BlastFurnaceReference {
   bfName: String!
 }
 
+type BlastParametersV1 {
+  flowM3Min: Float
+  pressureAti: Float
+  temperatureC: Float
+  humidityGm3: Float
+  oxygenPct: Float
+  naturalGasM3PerTHm: Float
+}
+
+type CalculationDiagnosticV1 {
+  severity: String!
+  code: String!
+  path: String!
+  message: String!
+}
+
+type CalculationSnapshotV1 {
+  modelVersion: String!
+  inputHash: String!
+  resultJson: String!
+}
+
 type CalcVariant {
+  revision: Int!
   variantId: Int!
   userId: Int!
   bfId: Int!
@@ -84,26 +119,29 @@ type CalcVariant {
   saveTime: DateTime
   variantName: String!
   isImport: Boolean!
-  cokeConsumption: Float!
-  cokeSContent: Float!
-  cokeAshAmount: Float!
-  cokeAshCaOContent: Float!
-  cokeAshSiO2Content: Float!
-  cokeAshAl2O3Content: Float!
-  cokeAshMgOContent: Float!
-  slagSContent: Float!
-  slagCaOContent: Float!
-  slagSiO2Content: Float!
-  slagTiO2Content: Float!
-  slagAl2O3Content: Float!
-  slagMgOContent: Float!
-  ciTemperature: Float!
-  ciSiContent: Float!
-  ciSContent: Float!
-  ciMnContent: Float!
-  ciCContent: Float!
-  ciTiContent: Float!
-  ciCrContent: Float!
+  snapshotJson: String
+  calculation: CalculationSnapshotV1
+  snapshot: ScenarioSnapshotV1
+  cokeConsumption: Float
+  cokeSContent: Float
+  cokeAshAmount: Float
+  cokeAshCaOContent: Float
+  cokeAshSiO2Content: Float
+  cokeAshAl2O3Content: Float
+  cokeAshMgOContent: Float
+  slagSContent: Float
+  slagCaOContent: Float
+  slagSiO2Content: Float
+  slagTiO2Content: Float
+  slagAl2O3Content: Float
+  slagMgOContent: Float
+  ciTemperature: Float
+  ciSiContent: Float
+  ciSContent: Float
+  ciMnContent: Float
+  ciCContent: Float
+  ciTiContent: Float
+  ciCrContent: Float
   parentId: Int
   blastFurnace: BlastFurnaceReference!
   parent: CalcVariantReference
@@ -111,7 +149,27 @@ type CalcVariant {
   componentVariants: [ComponentVariant!]!
 }
 
+type CalcVariantBrief {
+  variantId: Int!
+  revision: Int!
+  userId: Int!
+  bfId: Int!
+  calcDate: DateTime!
+  saveTime: DateTime
+  variantName: String!
+  isImport: Boolean!
+  parentId: Int
+}
+
+type CalcVariantPage {
+  items: [CalcVariantBrief!]!
+  totalCount: Int!
+  page: Int!
+  pageSize: Int!
+}
+
 type CalcVariantReference {
+  revision: Int!
   variantId: Int!
   userId: Int!
   bfId: Int!
@@ -119,27 +177,66 @@ type CalcVariantReference {
   saveTime: DateTime
   variantName: String!
   isImport: Boolean!
-  cokeConsumption: Float!
-  cokeSContent: Float!
-  cokeAshAmount: Float!
-  cokeAshCaOContent: Float!
-  cokeAshSiO2Content: Float!
-  cokeAshAl2O3Content: Float!
-  cokeAshMgOContent: Float!
-  slagSContent: Float!
-  slagCaOContent: Float!
-  slagSiO2Content: Float!
-  slagTiO2Content: Float!
-  slagAl2O3Content: Float!
-  slagMgOContent: Float!
-  ciTemperature: Float!
-  ciSiContent: Float!
-  ciSContent: Float!
-  ciMnContent: Float!
-  ciCContent: Float!
-  ciTiContent: Float!
-  ciCrContent: Float!
+  cokeConsumption: Float
+  cokeSContent: Float
+  cokeAshAmount: Float
+  cokeAshCaOContent: Float
+  cokeAshSiO2Content: Float
+  cokeAshAl2O3Content: Float
+  cokeAshMgOContent: Float
+  slagSContent: Float
+  slagCaOContent: Float
+  slagSiO2Content: Float
+  slagTiO2Content: Float
+  slagAl2O3Content: Float
+  slagMgOContent: Float
+  ciTemperature: Float
+  ciSiContent: Float
+  ciSContent: Float
+  ciMnContent: Float
+  ciCContent: Float
+  ciTiContent: Float
+  ciCrContent: Float
   parentId: Int
+}
+
+type ChemicalCompositionV1 {
+  fe: Float
+  feO: Float
+  fe2O3: Float
+  siO2: Float
+  al2O3: Float
+  caO: Float
+  mgO: Float
+  mnO: Float
+  tiO2: Float
+  p: Float
+  s: Float
+  zn: Float
+  lossOnIgnition: Float
+  h2O: Float
+  cr: Float
+}
+
+type CoefficientMetadataV1 {
+  group: String!
+  key: String!
+  label: String!
+  unit: String!
+  description: String!
+}
+
+type CokeDataV1 {
+  rateKgPerTHm: Float
+  ashPct: Float
+  sulfurPct: Float
+  volatilesPct: Float
+  durabilityM25: Float
+  abrasionM10: Float
+  hotStrength: Float
+  reactivity: Float
+  fractionOver80: Float
+  ashComposition: ChemicalCompositionV1!
 }
 
 type ComponentGuide {
@@ -154,7 +251,6 @@ type ComponentGuide {
   sContent: Float!
   mnOContent: Float!
   tiO2Content: Float!
-  componentVariants: [ComponentVariant!]!
 }
 
 type ComponentGuideReference {
@@ -195,6 +291,36 @@ type CurrentUserOutput {
   admin: Boolean!
 }
 
+type DiagnosticLimitsV1 {
+  minViscosity1450: Float
+  normalViscosity1450: Float
+  maxViscosity1450: Float
+  maxGradient7To25: Float
+  maxGradient1400To1500: Float
+  dustFeOPct: Float
+}
+
+type FactorCoefficientsV1 {
+  version: String
+  coke: [FactorCoefficientV1!]!
+  productivity: [FactorCoefficientV1!]!
+}
+
+type FactorCoefficientV1 {
+  key: String!
+  value: Float
+}
+
+type HotMetalCompositionV1 {
+  si: Float
+  s: Float
+  mn: Float
+  c: Float
+  p: Float
+  ti: Float
+  cr: Float
+}
+
 type KeyValuePairOfStringAndDouble {
   key: String!
   value: Float!
@@ -206,6 +332,25 @@ type LoginPayload {
   refreshToken: String!
   refreshExpiresAt: DateTime!
   user: CurrentUserOutput!
+}
+
+type MaterialBalanceResultV1 {
+  oreRate: Float!
+  slag: SlagCompositionV1!
+  slagMass: Float!
+  weightedOreComposition: ChemicalCompositionV1!
+  sulfurInputKgPerTHm: Float!
+  titaniumDistributionToHotMetal: Float!
+}
+
+type MaterialDataV1 {
+  amount: Float
+  moisturePct: Float
+  reducibility: Float
+  rowId: String!
+  componentGuideId: Int
+  name: String!
+  composition: ChemicalCompositionV1!
 }
 
 type OutputSlagMode {
@@ -236,10 +381,217 @@ type OutputSlagMode {
   materialParts: [[KeyValuePairOfStringAndDouble!]!]!
 }
 
+type PeriodCalculationResultV1 {
+  balance: MaterialBalanceResultV1!
+  effectiveSlag: SlagCompositionV1!
+  finalSlag: SlagPropertiesV1!
+  primarySlag: PrimarySlagResultV1!
+  diagnosticText: String!
+}
+
+type PeriodDataV1 {
+  productivityTDay: Float
+  slagRateKgPerTHm: Float
+  dustKgPerTHm: Float
+  hotMetalTemperatureC: Float
+  name: String!
+  blast: BlastParametersV1!
+  topGas: TopGasCompositionV1!
+  hotMetal: HotMetalCompositionV1!
+  slag: SlagCompositionV1!
+  coke: CokeDataV1!
+  ironOreMaterials: [MaterialDataV1!]!
+  fluxes: [MaterialDataV1!]!
+}
+
+type PeriodDeltaV1 {
+  path: String!
+  unit: String!
+  baseValue: Float!
+  projectValue: Float!
+  delta: Float!
+}
+
+type PolythermPointV1 {
+  temperatureC: Float!
+  viscosityPoise: Float!
+}
+
+type PrimarySlagResultV1 {
+  startMeltingTemperature: Float!
+  meltingTemperature: Float!
+  lowerCohesiveZoneTemperature: Float!
+  meanProductsTemperature: Float!
+  cohesiveZoneHeight: Float!
+  directReductionDegree: Float!
+  viscosityAtStart: Float!
+  viscosityAtLowerBoundary: Float!
+  crystallizationTemperature: Float!
+  startComposition: SlagCompositionV1!
+  lowerComposition: SlagCompositionV1!
+  polytherm: [PolythermPointV1!]!
+}
+
+type ProjectBlastInputsV1 {
+  pressureAti: Float
+  temperatureC: Float
+  humidityGm3: Float
+  oxygenPct: Float
+  naturalGasM3PerTHm: Float
+}
+
+type ProjectCokeInputsV1 {
+  ashPct: Float
+  sulfurPct: Float
+  volatilesPct: Float
+  durabilityM25: Float
+  abrasionM10: Float
+  hotStrength: Float
+  reactivity: Float
+  fractionOver80: Float
+  ashComposition: ChemicalCompositionV1!
+}
+
+type ProjectHotMetalInputsV1 {
+  si: Float
+  mn: Float
+  c: Float
+  p: Float
+  ti: Float
+  cr: Float
+}
+
+type ProjectInputsV1 {
+  dustKgPerTHm: Float
+  hotMetalTemperatureC: Float
+  blast: ProjectBlastInputsV1!
+  hotMetal: ProjectHotMetalInputsV1!
+  coke: ProjectCokeInputsV1!
+  ironOreMaterials: [MaterialDataV1!]!
+  fluxes: [MaterialDataV1!]!
+}
+
+type ReferenceCalculationResultV1 {
+  modelVersion: String!
+  inputHash: String!
+  resultJson: String!
+  inputSnapshot: ScenarioSnapshotV1!
+  base: PeriodCalculationResultV1!
+  project: PeriodCalculationResultV1
+  calculatedProject: PeriodDataV1
+  calculatedProjectHotMetalFe: Float
+  deltas: [PeriodDeltaV1!]!
+  diagnostics: [CalculationDiagnosticV1!]!
+}
+
+type ReferenceSettingsPresetV1 {
+  id: String!
+  description: String!
+  coefficients: FactorCoefficientsV1!
+  limits: DiagnosticLimitsV1!
+  modelVersion: String!
+  coefficientCatalog: [CoefficientMetadataV1!]!
+}
+
+type ScenarioSnapshotV1 {
+  schemaVersion: Int!
+  periodKind: PeriodKind!
+  oreAmountMode: OreAmountMode!
+  baseline: PeriodDataV1!
+  projectInputs: ProjectInputsV1
+  coefficients: FactorCoefficientsV1!
+  limits: DiagnosticLimitsV1!
+  source: SnapshotSourceV1!
+  values: [ValueProvenanceV1!]!
+  userComment: String
+}
+
+type SlagCompositionV1 {
+  caO: Float
+  siO2: Float
+  al2O3: Float
+  mgO: Float
+  s: Float
+  tiO2: Float
+  mnO: Float
+  feO: Float
+}
+
+type SlagPropertiesV1 {
+  basicity: Float!
+  generalizedBasicity: Float!
+  basicityCaOMgOToSiO2: Float!
+  basicityCaOMgOToSiO2Al2O3: Float!
+  eta1400: Float!
+  eta1450: Float!
+  eta1500: Float!
+  polythermA: Float!
+  polythermB: Float!
+  tempAt7Poise: Float!
+  tempAt25Poise: Float!
+  slagTemperature: Float!
+  etaAtSlagTemperature: Float!
+  viscosityGradient: Float!
+  gradient1400To1500: Float!
+  sulfurActivityCoefficient: Float!
+  pco: Float!
+  sulfurDistributionCoefficient: Float!
+  polytherm: [PolythermPointV1!]!
+}
+
+type SnapshotSourceV1 {
+  sourceId: String
+  batchId: String
+  period: String
+  datePrecision: String
+  templateVersion: String
+  kind: String!
+  fileName: String
+  fileSha256: String
+  description: String
+  sourceVariantId: Int
+  sourceRevision: Int
+  comparisonBaseVariantId: Int
+  comparisonBaseRevision: Int
+}
+
+type TopGasCompositionV1 {
+  co: Float
+  co2: Float
+  h2: Float
+}
+
+type ValueProvenanceV1 {
+  path: String!
+  origin: ValueOrigin!
+  value: Float
+  reason: String
+}
+
+type VariantHistoryOutput {
+  variantId: Int!
+  revision: Int!
+  changedAt: DateTime!
+  operation: String!
+  metadataJson: String!
+  snapshotJson: String
+  componentsJson: String!
+  calculation: CalculationSnapshotV1
+}
+
 input AglomParametersInput {
   basicity: Float!
   feOinAgl: Float!
   fluxType: FluxType!
+}
+
+input BlastParametersV1Input {
+  flowM3Min: Float
+  pressureAti: Float
+  temperatureC: Float
+  humidityGm3: Float
+  oxygenPct: Float
+  naturalGasM3PerTHm: Float
 }
 
 input CalculateAglomInput {
@@ -252,32 +604,40 @@ input CalculateAglomInput {
   createPreset: Boolean!
 }
 
+input CalculationSnapshotV1Input {
+  modelVersion: String!
+  inputHash: String!
+  resultJson: String!
+}
+
 input CalcVariantInput {
   bfId: Int!
   userId: Int! = 0
   calcDate: DateTime!
   variantName: String!
   isImport: Boolean!
-  cokeConsumption: Float!
-  cokeSContent: Float!
-  cokeAshAmount: Float!
-  cokeAshCaOContent: Float!
-  cokeAshSiO2Content: Float!
-  cokeAshAl2O3Content: Float!
-  cokeAshMgOContent: Float!
-  slagSContent: Float! = 0
-  slagCaOContent: Float!
-  slagSiO2Content: Float!
-  slagTiO2Content: Float!
-  slagAl2O3Content: Float!
-  slagMgOContent: Float!
-  ciTemperature: Float!
-  ciSiContent: Float!
-  ciSContent: Float!
-  ciMnContent: Float!
-  ciCContent: Float!
-  ciTiContent: Float!
-  ciCrContent: Float!
+  calculation: CalculationSnapshotV1Input
+  snapshot: ScenarioSnapshotV1Input
+  cokeConsumption: Float
+  cokeSContent: Float
+  cokeAshAmount: Float
+  cokeAshCaOContent: Float
+  cokeAshSiO2Content: Float
+  cokeAshAl2O3Content: Float
+  cokeAshMgOContent: Float
+  slagSContent: Float = 0
+  slagCaOContent: Float
+  slagSiO2Content: Float
+  slagTiO2Content: Float
+  slagAl2O3Content: Float
+  slagMgOContent: Float
+  ciTemperature: Float
+  ciSiContent: Float
+  ciSContent: Float
+  ciMnContent: Float
+  ciCContent: Float
+  ciTiContent: Float
+  ciCrContent: Float
 }
 
 input ChargeComponentInput {
@@ -297,6 +657,37 @@ input ChargeComponentInput {
   cr: Float!
   zn: Float!
   mnO: Float!
+}
+
+input ChemicalCompositionV1Input {
+  fe: Float
+  feO: Float
+  fe2O3: Float
+  siO2: Float
+  al2O3: Float
+  caO: Float
+  mgO: Float
+  mnO: Float
+  tiO2: Float
+  p: Float
+  s: Float
+  zn: Float
+  lossOnIgnition: Float
+  h2O: Float
+  cr: Float
+}
+
+input CokeDataV1Input {
+  rateKgPerTHm: Float
+  ashPct: Float
+  sulfurPct: Float
+  volatilesPct: Float
+  durabilityM25: Float
+  abrasionM10: Float
+  hotStrength: Float
+  reactivity: Float
+  fractionOver80: Float
+  ashComposition: ChemicalCompositionV1Input!
 }
 
 input ComponentGuideInput {
@@ -342,6 +733,26 @@ input CompositionOfCokeInput {
   percentVolatiles: Float!
 }
 
+input DiagnosticLimitsV1Input {
+  minViscosity1450: Float
+  normalViscosity1450: Float
+  maxViscosity1450: Float
+  maxGradient7To25: Float
+  maxGradient1400To1500: Float
+  dustFeOPct: Float
+}
+
+input FactorCoefficientsV1Input {
+  version: String
+  coke: [FactorCoefficientV1Input!]!
+  productivity: [FactorCoefficientV1Input!]!
+}
+
+input FactorCoefficientV1Input {
+  key: String!
+  value: Float
+}
+
 input FluxAdditionsInput {
   limestone: FluxCompositionInput!
   dolomite: FluxCompositionInput!
@@ -352,6 +763,16 @@ input FluxCompositionInput {
   siO2: Float!
   al2O3: Float!
   mgO: Float!
+}
+
+input HotMetalCompositionV1Input {
+  si: Float
+  s: Float
+  mn: Float
+  c: Float
+  p: Float
+  ti: Float
+  cr: Float
 }
 
 input InputDataCokeInput {
@@ -396,6 +817,16 @@ input LoginInput {
   refreshToken: String
 }
 
+input MaterialDataV1Input {
+  amount: Float
+  moisturePct: Float
+  reducibility: Float
+  rowId: String!
+  componentGuideId: Int
+  name: String!
+  composition: ChemicalCompositionV1Input!
+}
+
 input MaterialInput {
   sourcename: String!
   consumption: Float!
@@ -407,6 +838,113 @@ input MaterialInput {
   s: Float!
   mnO: Float!
   tiO2: Float!
+}
+
+input PeriodDataV1Input {
+  productivityTDay: Float
+  slagRateKgPerTHm: Float
+  dustKgPerTHm: Float
+  hotMetalTemperatureC: Float
+  name: String!
+  blast: BlastParametersV1Input!
+  topGas: TopGasCompositionV1Input!
+  hotMetal: HotMetalCompositionV1Input!
+  slag: SlagCompositionV1Input!
+  coke: CokeDataV1Input!
+  ironOreMaterials: [MaterialDataV1Input!]!
+  fluxes: [MaterialDataV1Input!]!
+}
+
+input ProjectBlastInputsV1Input {
+  pressureAti: Float
+  temperatureC: Float
+  humidityGm3: Float
+  oxygenPct: Float
+  naturalGasM3PerTHm: Float
+}
+
+input ProjectCokeInputsV1Input {
+  ashPct: Float
+  sulfurPct: Float
+  volatilesPct: Float
+  durabilityM25: Float
+  abrasionM10: Float
+  hotStrength: Float
+  reactivity: Float
+  fractionOver80: Float
+  ashComposition: ChemicalCompositionV1Input!
+}
+
+input ProjectHotMetalInputsV1Input {
+  si: Float
+  mn: Float
+  c: Float
+  p: Float
+  ti: Float
+  cr: Float
+}
+
+input ProjectInputsV1Input {
+  dustKgPerTHm: Float
+  hotMetalTemperatureC: Float
+  blast: ProjectBlastInputsV1Input!
+  hotMetal: ProjectHotMetalInputsV1Input!
+  coke: ProjectCokeInputsV1Input!
+  ironOreMaterials: [MaterialDataV1Input!]!
+  fluxes: [MaterialDataV1Input!]!
+}
+
+input ScenarioSnapshotV1Input {
+  schemaVersion: Int!
+  periodKind: PeriodKind!
+  oreAmountMode: OreAmountMode!
+  baseline: PeriodDataV1Input!
+  projectInputs: ProjectInputsV1Input
+  coefficients: FactorCoefficientsV1Input!
+  limits: DiagnosticLimitsV1Input!
+  source: SnapshotSourceV1Input!
+  values: [ValueProvenanceV1Input!]!
+  userComment: String
+}
+
+input SlagCompositionV1Input {
+  caO: Float
+  siO2: Float
+  al2O3: Float
+  mgO: Float
+  s: Float
+  tiO2: Float
+  mnO: Float
+  feO: Float
+}
+
+input SnapshotSourceV1Input {
+  sourceId: String
+  batchId: String
+  period: String
+  datePrecision: String
+  templateVersion: String
+  kind: String!
+  fileName: String
+  fileSha256: String
+  description: String
+  sourceVariantId: Int
+  sourceRevision: Int
+  comparisonBaseVariantId: Int
+  comparisonBaseRevision: Int
+}
+
+input TopGasCompositionV1Input {
+  co: Float
+  co2: Float
+  h2: Float
+}
+
+input ValueProvenanceV1Input {
+  path: String!
+  origin: ValueOrigin!
+  value: Float
+  reason: String
 }
 
 "Defines when a policy shall be executed."
@@ -422,6 +960,25 @@ enum ApplyPolicy {
 enum FluxType {
   LIMESTONE
   DOLOMITE
+}
+
+enum OreAmountMode {
+  KG_PER_T_HM
+  FRACTION
+}
+
+enum PeriodKind {
+  BASE
+  PROJECT
+}
+
+enum ValueOrigin {
+  MISSING
+  MEASURED
+  USER_INPUT
+  LEGACY_UNKNOWN
+  ASSUMED
+  DERIVED
 }
 
 "The `DateTime` scalar type represents a date and time with time zone offset information."

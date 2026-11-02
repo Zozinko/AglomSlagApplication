@@ -7,7 +7,7 @@
 1. Клонировать проект с GitHub и перейти в папку проекта.
 2. Выполнить `Copy-Item Soft/.env.example Soft/.env` и заполнить `Soft/.env`, как описано ниже. На Linux команда копирования: `cp Soft/.env.example Soft/.env`.
 3. Выполнить команду запуска ниже, выбрав вариант по наличию инструмента туннелирования трафика.
-4. Открыть `http://localhost:5000/graphql` или выполнить вход и запросы по [инструкции requests](../requests/README.md).
+4. Открыть интерфейс `http://localhost:5000/`, редактор API `http://localhost:5000/graphql` или выполнить вход и запросы по [инструкции requests](../requests/README.md).
 
 Если используется инструмент для туннелирования трафика:
 
@@ -85,7 +85,7 @@ docker compose --env-file Soft/.env -f Soft/Docker-compose.yml logs --tail 100 m
 
 `POSTGRES_PASSWORD` задаёт пароль только при создании пустой БД. Для существующей роли одного изменения `.env` недостаточно.
 
-1. Сохранить резервную копию. Остановить API командой `docker compose --env-file Soft/.env -f Soft/Docker-compose.yml stop graphql-api` и остановить API в IDE, если он работает.
+1. Остановить API командой `docker compose --env-file Soft/.env -f Soft/Docker-compose.yml stop graphql-api` и остановить API в IDE, если он работает.
 2. Открыть `docker compose --env-file Soft/.env -f Soft/Docker-compose.yml exec postgres psql -U имя_роли -d postgres`, подставив текущий `DB_USER`.
 3. В psql выполнить `\password`, ввести новый пароль и выйти через `\q`.
 4. Обновить `DB_PASSWORD` в `Soft/.env` и выполнить `docker compose --env-file Soft/.env -f Soft/Docker-compose.yml up -d --force-recreate`.
@@ -93,3 +93,20 @@ docker compose --env-file Soft/.env -f Soft/Docker-compose.yml logs --tail 100 m
 Если подключение не работает, исправить настройки или вернуть прежний пароль через psql. Volume сохранять.
 
 [Автоматические тесты](../tests/README.md) · [Правила ведения репозитория](repository-management.md)
+
+## Браузерный клиент и CORS
+
+Встроенный интерфейс и API используют один адрес сервера. Для него оставьте
+`CORS_ALLOWED_ORIGINS=` в единственном рабочем `Soft/.env` пустым.
+Для отдельного клиента укажите точные адреса через запятую, например
+`CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`.
+Origin включает схему, имя хоста и порт, но не путь и не завершающий `/`.
+После смены настройки пересоздайте API обычной командой Compose.
+Запуск из IDE читает тот же файл.
+
+Разрешены GET, POST, OPTIONS и заголовки Content-Type, Authorization.
+Предварительный OPTIONS выполняется без JWT; чтение, расчёт и запись по-прежнему
+проверяют JWT и владельца. Посторонний origin не получает разрешение CORS.
+Токены передаются в JSON и Authorization, не в URL. Клиент хранит пару токенов
+только в памяти: перезагрузка страницы требует нового входа. Refresh использует
+`login(input: {refreshToken: ...})`, Logout отзывает семейство сессии.

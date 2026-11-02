@@ -1,6 +1,6 @@
 # Запросы GraphQL
 
-Здесь находятся готовые запросы для входа, чтения, сохранения и расчётов. API содержит 5 запросов чтения (`query`) и 14 операций изменения или расчёта (`mutation`).
+Здесь находятся готовые запросы для входа, чтения, сохранения и расчётов. API содержит 7 запросов чтения/настроек (`query`) и 16 операций входа, изменения или расчёта (`mutation`).
 
 Если приложение ещё не запущено, выполните [четыре шага настройки](../docs/configuration.md). Все команды ниже выполняются из корня репозитория. По умолчанию используется Docker: `http://localhost:5000/graphql`. Для API из IDE добавьте `-Endpoint http://localhost:5093/graphql`.
 
@@ -42,7 +42,7 @@ $inputData.input.variantName = 'manual-example'
 $inputData.components = @()
 $saved = (.\requests\Invoke-GraphQL.ps1 -Operation AddCalcVariant -Variables $inputData -AccessToken $user.accessToken).data.addCalcVariant
 .\requests\Invoke-GraphQL.ps1 -Operation CalcVariantById -Variables @{ variantId = $saved.variantId } -AccessToken $user.accessToken
-.\requests\Invoke-GraphQL.ps1 -Operation DeleteCalcVariant -Variables @{ variantId = $saved.variantId } -AccessToken $user.accessToken
+.\requests\Invoke-GraphQL.ps1 -Operation DeleteCalcVariant -Variables @{ variantId = $saved.variantId; expectedVersion = $saved.revision } -AccessToken $user.accessToken
 
 # Печи меняет администратор. Удаляем только что созданную свободную печь.
 $furnace = (.\requests\Invoke-GraphQL.ps1 -Operation AddBlastFurnace -Variables @{ bfName = 'manual-example' } -AccessToken $admin.accessToken).data.addBlastFurnace
@@ -73,12 +73,14 @@ $user = (.\requests\Invoke-GraphQL.ps1 -Operation Login -Variables @{
 | Операция | Аргументы → результат | Поведение |
 |---|---|---|
 | [Hello](operations/Hello.graphql) | нет → String! | доступность защищённого GraphQL, без проверки текущей доступности БД |
-| [BlastFurnaces](operations/BlastFurnaces.graphql) | нет → [BlastFurnace!]! | общие печи; вложенные варианты только разрешённых владельцев |
-| [ComponentGuides](operations/ComponentGuides.graphql) | нет → [ComponentGuide!]! | собственный справочник; администратор видит всех; вложенные варианты фильтруются |
-| [CalcVariants](operations/CalcVariants.graphql) | нет → [CalcVariant!]! | свои варианты; администратор — всех владельцев |
+| [BlastFurnaces](operations/BlastFurnaces.graphql) | нет → [BlastFurnace!]! | общие печи; варианты загружаются отдельно через CalcVariants |
+| [ComponentGuides](operations/ComponentGuides.graphql) | нет → [ComponentGuide!]! | собственный справочник; администратор видит всех; обратного списка вариантов нет |
+| [CalcVariants](operations/CalcVariants.graphql) | page/pageSize и фильтры → CalcVariantPage! | metadata доступных вариантов; детали через CalcVariantById |
+| [ReferenceDefaultSettings](operations/ReferenceDefaultSettings.graphql) | нет → ReferenceSettingsPresetV1! | явный стартовый preset, версия модели и каталог коэффициентов; настройки не применяются автоматически |
+| [VariantHistory](operations/VariantHistory.graphql) | variantId:Int! → [VariantHistoryOutput!]! | прежние версии своего варианта, включая удалённый; администратор видит всех |
 | [CalcVariantById](operations/CalcVariantById.graphql) | variantId:Int! → CalcVariant | отсутствующий/чужой ID обычному пользователю возвращает null |
 
-Пагинации, сортировки и пользовательских фильтров пока нет (API-01). Объекты ответа отделены от объектов БД, глубина вложенных связей ограничена. Чужие parent/parentId/children скрываются. В собственном снимке состава `componentGuide` может быть null при чужом справочнике, сам снимок сохраняется.
+CalcVariants поддерживает страницы и фильтры isImport, dateFrom/dateTo, bfId и userId; порядок — CalcDate DESC, VariantId DESC. Права и фильтры применяются до подсчёта totalCount. Объекты ответа отделены от объектов БД, глубина вложенных связей ограничена. Чужие parent/parentId/children скрываются. В собственном снимке состава `componentGuide` может быть null при чужом справочнике, сам снимок сохраняется.
 
 ## Расчёты
 
@@ -86,6 +88,7 @@ $user = (.\requests\Invoke-GraphQL.ps1 -Operation Login -Variables @{
 |---|---|---|
 | [CalculateAglom](operations/CalculateAglom.graphql) | CalculateAglomInput! → AglomCalculationResult! | расчёт через DLL; id — эхо input.userId, не ID записи и не право доступа; createPreset пока игнорируется |
 | [CalculateSlagMode](operations/CalculateSlagMode.graphql) | InputDataModelInput! → OutputSlagMode! | полные входные данные расчёта, без чтения/записи вариантов |
+| [CalculatePeriodPair](operations/CalculatePeriodPair.graphql) | ScenarioSnapshotV1Input! → ReferenceCalculationResultV1! | расчёт базы/проекта по принятому Core, диагностика и canonical ResultJson; без записи в БД |
 
 Сохранение набора настроек агломерата пока не реализовано. Вариант шлакового расчёта можно сохранить через AddCalcVariant, загрузить и преобразовать на клиенте по [таблице соответствий](contracts.md#преобразование-сохранённого-варианта-в-расчёт). Проверки интеграции DLL не являются научными эталонами.
 
@@ -113,13 +116,18 @@ $user = (.\requests\Invoke-GraphQL.ps1 -Operation Login -Variables @{
 
 | Операция | Аргументы | Поведение |
 |---|---|---|
-| [AddCalcVariant](operations/AddCalcVariant.graphql) | input:CalcVariantInput!, components:[ComponentVariantInput!]! | сервер назначает текущего владельца; input.userId игнорируется |
-| [UpdateCalcVariant](operations/UpdateCalcVariant.graphql) | variantId, input, components | полностью заменяет поля доступного обычного варианта, владелец/время создания сохраняются; чужой/отсутствующий → null |
-| [DeleteCalcVariant](operations/DeleteCalcVariant.graphql) | variantId | чужой/отсутствующий → false, состав удаляется каскадно, родитель с детьми → REFERENCE_CONFLICT |
+| [AddCalcVariant](operations/AddCalcVariant.graphql) | input:CalcVariantInput!, components:[ComponentVariantInput!] | сервер назначает текущего владельца; input.userId игнорируется |
+| [UpdateCalcVariant](operations/UpdateCalcVariant.graphql) | variantId, expectedVersion, input, components | полностью заменяет поля доступного обычного варианта, владелец/время создания сохраняются; чужой/отсутствующий → null |
+| [CreateProjectVariant](operations/CreateProjectVariant.graphql) | sourceVariantId, name | создаёт независимый проект; ParentId — непосредственный источник, frozen baseline наследуется |
+| [DeleteCalcVariant](operations/DeleteCalcVariant.graphql) | variantId, expectedVersion | чужой/отсутствующий → false, состав удаляется каскадно, родитель с детьми → REFERENCE_CONFLICT |
 
 Ссылки на componentId должны быть доступны пользователю, иначе `FORBIDDEN`; отсутствующая печь → `REFERENCE_NOT_FOUND`. Компоненты уникальны внутри варианта. `components:[]` допустим для хранения/очистки, но непригоден для расчёта. Изменение возвращает актуальную печь, включая смену bfId. Время `saveTime` сохраняется в UTC и стабильно после update/restart; старые и демонстрационные записи имеют null.
 
-`isImport=true` в обычном Add/Update запрещён (`VALIDATION_FAILED`). Сохранённый импорт обеим ролям запрещено обновлять (`IMPORTED_DATA_READ_ONLY`) или удалять (`IMPORTED_DATA_DELETE_FORBIDDEN`); снятие флага и замена состава также запрещены. Защита при прямой работе с объектами БД (IMP-01), создание дочернего варианта (VAR-01) и импорт файла (IMP-03) ещё не реализованы; `parentId` нельзя задать нынешними операциями.
+Для изменения/удаления существующего ручного варианта передайте `expectedVersion`, равный `revision` последнего прочитанного ответа. Без версии — `VERSION_REQUIRED`, устаревшая — `VERSION_CONFLICT`; сервер не подставляет свежую версию. После конфликта перечитайте вариант и решите, какие правки сохранить. Удалённый собственный вариант со старой явно переданной версией тоже даёт конфликт; неизвестный/чужой ID сохраняет null/false. Старые состояния доступны через VariantHistory. Пример expectedVersion=1 в JSON нужно заменить реальной версией.
+
+`isImport=true` в обычном Add/Update запрещён (`VALIDATION_FAILED`). Сохранённый импорт обеим ролям запрещено обновлять (`IMPORTED_DATA_READ_ONLY`) или удалять (`IMPORTED_DATA_DELETE_FORBIDDEN`); снятие флага и замена состава также запрещены. Импорт защищён также при сохранении через EF (IMP-01). Создать редактируемый проект от базы/проекта/импортного оригинала можно через CreateProjectVariant; `parentId` назначает сервер. Исходные файлы импортируются через POST /api/imports, описанный ниже.
+
+Полный nullable-период сохраняется прежней операцией AddCalcVariant с [полным примером переменных](examples/AddCalcVariant.full.variables.json). Материалы и составы находятся в `input.snapshot`, `components` пуст. Полный update требует весь snapshot; результаты не рассчитываются при save. Точное чтение — `snapshotJson`, типизированное — `snapshot`; подробности и единицы находятся в [контракте полного периода](contracts.md#полный-период-и-проектная-ветка).
 
 ## Обновление SDL
 
@@ -130,3 +138,50 @@ SDL доступна по `http://localhost:5000/graphql?sdl`, IDE — по `/gr
 ```
 
 Тестовый скрипт загружает `/graphql?sdl` временного API, сохраняет схему с `-UpdateSchema` и сравнивает её со снимком в тестах. Для обычной работы это не требуется. Сервер не читает `requests/schema.graphql` как источник схемы. Необязательная операторская команда `--export-schema` выводит внутреннюю схему; директивы проверки доступа не входят в публичный SDL, поэтому эти экспорты могут отличаться.
+
+## Импорт исходного месячного отчёта
+
+`POST /api/imports` принимает тот же исходный XLSX, который пользователь просмотрел перед подтверждением. Нужен Bearer access token. Пример из корня репозитория с небольшим настоящим XLSX контрольных месяцев (вместо него можно указать `baseData/Без названия.xlsx`):
+
+```bash
+curl --fail-with-body http://localhost:5000/api/imports \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F 'file=@tests/fixtures/ref03/monthly-control.xlsx;type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' \
+  -F 'bfId=-1' \
+  -F 'periods=["2008-01","2025-11","2026-06"]' \
+  -F 'useAgglomerateScreeningsProxy=true'
+```
+
+`bfId=-1` — существующая демонстрационная печь; можно выбрать другой доступный ID. `useAgglomerateScreeningsProxy` задаётся явно: `true` разрешает отмеченное предупреждением допущение о составе отсева, `false` сохраняет исходные пропуски и блокирует неполный набор. Для поддерживаемого месячного JSON отправляется сам файл `.json` и один соответствующий месяц в `periods`; JSON полного сценария этим методом не принимается. Максимум исходного файла — 32 МиБ.
+
+Владельца, `IsImport=true` и источник `mmk.dp1.monthly-report` назначает сервер. Не передавайте эти поля в multipart. Выбранные месяцы сохраняются целиком либо не сохраняются. Логический ключ ограничен владельцем, печью, источником и месяцем: два пользователя независимо загружают один учебный отчёт. Равный повтор возвращает прежние ID вариантов с `repeated=true` и новую квитанцию партии; изменение другого месяца книги или имени файла не создаёт конфликт. Изменённый выбранный месяц даёт HTTP 409 без перезаписи оригинала.
+
+Ответ содержит `batchId`, метаданные файла и месячные отчёты с `variantId`, предупреждениями и координатами. Сохранённый отчёт доступен владельцу и администратору:
+
+```bash
+curl --fail-with-body "http://localhost:5000/api/imports/$BATCH_ID" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Исходные байты хранятся на сервере и этим ответом не выдаются. Импортные варианты читаются через обычный GraphQL, включая полный snapshot; изменение и удаление оригиналов запрещены обеим ролям. Серверных preview/confirm/export нет.
+
+
+`CalcVariants` возвращает `.data.calcVariants.items` и счётчик `totalCount`, а не
+массив полных вариантов. Пример следующей страницы одного месяца:
+
+```powershell
+.\requests\Invoke-GraphQL.ps1 -Operation CalcVariants -AccessToken $user.accessToken -Variables @{
+    page=2; pageSize=20; bfId=-1; isImport=$null
+    dateFrom='2026-01-01T00:00:00Z'; dateTo='2026-02-01T00:00:00Z'
+}
+```
+
+Используйте возвращённый `variantId` в `CalcVariantById`, чтобы получить состав,
+полный snapshot и расчёт. Переход с прежних обратных списков каталогов описан в
+[контрактах](contracts.md#страницы-вариантов-и-каталоги-api-01--dto-01).
+
+## Переносимые наборы сценариев
+
+JSON `aglom-scenario-set` версии 1 экспортируется браузером. Для восстановления интерфейс отправляет `POST /api/scenarios/import` с Bearer JWT и телом `{ "bfId": -1, "document": <содержимое экспортированного JSON> }`. Это application/json, а не multipart месячного отчёта. Лимиты — 32 МиБ и 100 пар.
+
+Сервер проверяет весь набор и создаёт новые ручные варианты текущего пользователя: база и проект получают новые локальные ID, связи и revision=1. Исходные ID и владельцы сохраняются как сведения о происхождении; права из файла не переносятся. Пустой набор допустим. Неверная версия, повреждённый снимок или результат и ошибка записи отклоняют набор целиком. [Реализация и проверки](../tasks/REF-09/verification.md).

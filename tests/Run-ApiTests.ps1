@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([switch]$UpdateSchema)
+param(
+    [switch]$UpdateSchema,
+    [string]$TestSubnet
+)
 $ErrorActionPreference = 'Stop'
 $logDirectory = Join-Path $PSScriptRoot '../logs'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
@@ -36,12 +39,33 @@ function Set-TestAccess {
 }
 try {
     New-Item -ItemType Directory -Path $testDirectory -Force | Out-Null
+    if ($TestSubnet) {
+        if ($TestSubnet -notmatch '^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$') { throw 'TestSubnet must be an IPv4 CIDR, for example 192.168.101.0/24.' }
+        # Keep one compose file for the Node infrastructure checks as well.
+        # This copy contains variable references, never expanded credentials.
+        $softPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../Soft')).Replace('\', '/')
+        $composeText = [IO.File]::ReadAllText($composeFile).Replace('../Soft', $softPath)
+        $composeFile = Join-Path $testDirectory 'compose.yml'
+        [IO.File]::WriteAllText($composeFile, $composeText + "`nnetworks:`n  default:`n    ipam:`n      config:`n        - subnet: $TestSubnet`n", [Text.UTF8Encoding]::new($false))
+        $env:API_TEST_COMPOSE_FILE = $composeFile
+    }
     [IO.File]::WriteAllText($contextProbe, "DB_PASSWORD='" + $env:API_TEST_DB_PASSWORD + "'`n")
     & node --version
     if ($LASTEXITCODE -ne 0) { throw 'Node.js 22 or newer is required.' }
+    $referenceTests = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'ref01') -Filter '*.test.mjs' | ForEach-Object FullName)
+    & node --test --test-concurrency=1 --test-reporter=spec @referenceTests | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'REF-01 control data or model mapping checks failed.' }
     Invoke-TestCompose -ComposeArguments @('build')
+    $formatTests = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'ref09') -Filter '*.test.mjs' | ForEach-Object FullName)
+    & node --test --test-concurrency=1 --test-reporter=spec @formatTests | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'REF-09 portable format checks failed.' }
+    & python3 (Join-Path $PSScriptRoot 'frontend/run-checks.py') --image "${testProject}-migrator:latest" | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'REF-06 workspace or browser preview parity checks failed.' }
     $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
     Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/credentials/CredentialChecks.csproj','--configuration','Release','--artifacts-path','/tmp/credential-checks')
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/ref01/dll-probe/DllChecks.csproj','--configuration','Release','--artifacts-path','/tmp/ref01-dll-checks')
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/ReportImport.Tests/ReportImport.Tests.csproj','--configuration','Release','--artifacts-path','/tmp/report-import-checks')
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/ref05/ReferenceChecks.csproj','--configuration','Release','--artifacts-path','/tmp/reference-calculation-checks')
     Invoke-TestCompose -ComposeArguments @('up','-d')
     $publishedPort = (Invoke-TestCompose -ComposeArguments @('port','api','8080')).Trim()
     if ($publishedPort -notmatch '^127\.0\.0\.1:\d+$') { throw 'Unexpected test API address.' }
@@ -53,6 +77,8 @@ try {
         Start-Sleep -Seconds 1
     }
     if (-not $ready) { throw 'The isolated API did not become ready.' }
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/imp01/ImportChecks.csproj','--configuration','Release','--artifacts-path','/tmp/import-guard-checks')
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/ref08/VersionChecks.csproj','--configuration','Release','--artifacts-path','/tmp/version-history-checks')
     $schemaResponse = Invoke-WebRequest -Uri ($env:GRAPHQL_TEST_URL + '?sdl') -UseBasicParsing -TimeoutSec 30
     $schemaText = if ($schemaResponse.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($schemaResponse.Content) } else { [string]$schemaResponse.Content }
     if ($schemaText -notmatch '^schema\s*\{') { throw 'SDL download failed.' }

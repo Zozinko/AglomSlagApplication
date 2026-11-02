@@ -13,12 +13,12 @@ internal static partial class SlagModeOutputMapper
     public static partial ComponentGuideReference GuideReference(ComponentGuide source);
     public static partial CalcVariantReference VariantReference(CalcVariant source);
 
-    [MapperIgnoreTarget(nameof(BlastFurnaceOutput.CalcVariants))]
     public static partial BlastFurnaceOutput Furnace(BlastFurnace source);
 
-    [MapperIgnoreTarget(nameof(ComponentGuideOutput.ComponentVariants))]
     public static partial ComponentGuideOutput Guide(ComponentGuide source);
 
+    [MapperIgnoreTarget(nameof(CalcVariantOutput.Calculation))]
+    [MapperIgnoreTarget(nameof(CalcVariantOutput.Snapshot))]
     [MapperIgnoreTarget(nameof(CalcVariantOutput.BlastFurnace))]
     [MapperIgnoreTarget(nameof(CalcVariantOutput.Parent))]
     [MapperIgnoreTarget(nameof(CalcVariantOutput.Children))]

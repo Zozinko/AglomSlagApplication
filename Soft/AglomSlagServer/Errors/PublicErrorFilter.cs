@@ -1,3 +1,4 @@
+using DBStructure.Exceptions;
 using HotChocolate.Execution;
 using Npgsql;
 
@@ -9,9 +10,19 @@ public sealed class PublicErrorFilter(ILogger<PublicErrorFilter> logger, IHostEn
     {
         if (error.Exception is not { } exception) return error;
         var expected = SafeErrorDiagnostics.Find<ApiException>(exception);
+        var imported = SafeErrorDiagnostics.Find<ImportedDataWriteException>(exception);
+        var version = SafeErrorDiagnostics.Find<VariantVersionConflictException>(exception);
+        var concurrency = SafeErrorDiagnostics.Find<Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException>(exception);
+        var history = SafeErrorDiagnostics.Find<VariantHistoryReadOnlyException>(exception);
         var postgres = SafeErrorDiagnostics.Find<PostgresException>(exception);
         var (code, message) = expected is not null
             ? (expected.Code, expected.Message)
+            : imported is not null
+                ? (imported.Code, imported.Message)
+            : version is not null || concurrency is not null
+                ? (VariantVersionConflictException.PublicCode, "Вариант уже изменён или удалён. Загрузите актуальную версию и повторите действие.")
+            : history is not null
+                ? (VariantHistoryReadOnlyException.PublicCode, history.Message)
             : postgres?.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.UniqueViolation
                 ? (PublicErrorCodes.ReferenceConflict, "Операция конфликтует со связанными данными.")
                 : (PublicErrorCodes.InternalError, "Внутренняя ошибка сервера.");

@@ -1,0 +1,7 @@
+query VariantHistory($variantId: Int!) {
+  variantHistory(variantId: $variantId) {
+    variantId revision changedAt operation
+    metadataJson snapshotJson componentsJson
+    calculation { modelVersion inputHash resultJson }
+  }
+}

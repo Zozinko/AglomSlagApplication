@@ -1,1 +1,9 @@
-{}
+{
+  "page": 1,
+  "pageSize": 20,
+  "bfId": null,
+  "isImport": null,
+  "dateFrom": null,
+  "dateTo": null,
+  "userId": null
+}

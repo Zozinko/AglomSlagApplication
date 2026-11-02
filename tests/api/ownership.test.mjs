@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { graphql, example, componentInput, expectErrors } from './helpers.mjs';
+import { allVariantItems, graphqlWithCurrentVersion as graphql, example, componentInput, expectErrors } from './helpers.mjs';
 
 const loginDocument = `mutation($input:LoginInput!) { login(input:$input) { accessToken user { userId admin } } }`;
 const addGuide = `mutation($input:ComponentGuideInput!) { addComponentGuide(input:$input) { componentId userId componentName feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content } }`;
@@ -62,12 +62,16 @@ test('OWN-01: two roles, server-assigned owners and SQL-filtered nested collecti
     assert.equal(variants[role].userId, role === 'user' ? -1 : -2, 'client cannot assign variant owner');
   }
   for (const role of ['user', 'admin']) {
-    const data = await success(`{ calcVariants { variantId userId } componentGuides { componentId userId componentVariants { variantId calcVariant { userId } } } blastFurnaces { bfId calcVariants { variantId userId } } }`, {}, tokens[role]);
+    const data = await success('{componentGuides{componentId userId} blastFurnaces{bfId}}', {}, tokens[role]);
+    data.calcVariants = await allVariantItems({}, tokens[role]);
+    const details = await Promise.all(data.calcVariants.map(async row => (await success(byId, { id: row.variantId }, tokens[role])).calcVariantById));
+    const components = details.flatMap(row => row.componentVariants);
+    const furnaceRows = await allVariantItems({ bfId: furnace.bfId }, tokens[role]);
     if (role === 'user') {
       assert.ok(data.calcVariants.every(x => x.userId === -1));
       assert.ok(data.componentGuides.every(x => x.userId === -1));
-      assert.ok(data.componentGuides.flatMap(x => x.componentVariants).every(x => x.calcVariant.userId === -1));
-      assert.ok(data.blastFurnaces.flatMap(x => x.calcVariants).every(x => x.userId === -1));
+      assert.ok(components.every(x => x.calcVariant.userId === -1));
+      assert.ok(furnaceRows.every(x => x.userId === -1));
       assert.ok(!data.calcVariants.some(x => x.variantId === variants.admin.variantId));
       assert.ok(!data.componentGuides.some(x => x.componentId === guides.admin.componentId));
       assert.equal((await success(byId, { id: variants.admin.variantId }, tokens.user)).calcVariantById, null);

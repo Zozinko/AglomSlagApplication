@@ -60,46 +60,49 @@ namespace DBStructure.Migrations.SlagMode
                     b.Property<DateTime>("CalcDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<float>("CiCContent")
+                    b.Property<string>("CalculationJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<float?>("CiCContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiCrContent")
+                    b.Property<float?>("CiCrContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiMnContent")
+                    b.Property<float?>("CiMnContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiSContent")
+                    b.Property<float?>("CiSContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiSiContent")
+                    b.Property<float?>("CiSiContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiTemperature")
+                    b.Property<float?>("CiTemperature")
                         .HasColumnType("real");
 
-                    b.Property<float>("CiTiContent")
+                    b.Property<float?>("CiTiContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeAshAl2O3Content")
+                    b.Property<float?>("CokeAshAl2O3Content")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeAshAmount")
+                    b.Property<float?>("CokeAshAmount")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeAshCaOContent")
+                    b.Property<float?>("CokeAshCaOContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeAshMgOContent")
+                    b.Property<float?>("CokeAshMgOContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeAshSiO2Content")
+                    b.Property<float?>("CokeAshSiO2Content")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeConsumption")
+                    b.Property<float?>("CokeConsumption")
                         .HasColumnType("real");
 
-                    b.Property<float>("CokeSContent")
+                    b.Property<float?>("CokeSContent")
                         .HasColumnType("real");
 
                     b.Property<bool>("IsImport")
@@ -108,28 +111,35 @@ namespace DBStructure.Migrations.SlagMode
                     b.Property<int?>("ParentId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("SaveTime")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<float>("SlagAl2O3Content")
+                    b.Property<float?>("SlagAl2O3Content")
                         .HasColumnType("real");
 
-                    b.Property<float>("SlagCaOContent")
+                    b.Property<float?>("SlagCaOContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("SlagMgOContent")
+                    b.Property<float?>("SlagMgOContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("SlagSContent")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("real")
-                        .HasDefaultValue(0f);
-
-                    b.Property<float>("SlagSiO2Content")
+                    b.Property<float?>("SlagSContent")
                         .HasColumnType("real");
 
-                    b.Property<float>("SlagTiO2Content")
+                    b.Property<float?>("SlagSiO2Content")
                         .HasColumnType("real");
+
+                    b.Property<float?>("SlagTiO2Content")
+                        .HasColumnType("real");
+
+                    b.Property<string>("SnapshotJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
@@ -507,6 +517,163 @@ namespace DBStructure.Migrations.SlagMode
                         });
                 });
 
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatch", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BfId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FileFormat")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("FileSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<byte[]>("OriginalBytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("UseAgglomerateScreeningsProxy")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BatchId");
+
+                    b.HasIndex("BfId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ImportBatches");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatchItem", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Repeated")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("VariantId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BatchId", "Month");
+
+                    b.HasIndex("VariantId");
+
+                    b.ToTable("ImportBatchItems");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportedMonth", b =>
+                {
+                    b.Property<int>("VariantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BfId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CanonicalJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("CanonicalSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("FirstBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("RawMonthJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("VariantId");
+
+                    b.HasIndex("FirstBatchId");
+
+                    b.HasIndex("UserId", "BfId", "SourceId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ImportedMonths_LogicalKey");
+
+                    b.ToTable("ImportedMonths");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.VariantHistory", b =>
+                {
+                    b.Property<int>("VariantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CalculationJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ComponentsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("MetadataJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SnapshotJson")
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("VariantId", "Revision");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("VariantHistories");
+                });
+
             modelBuilder.Entity("DBStructure.Entities.SlagMode.CalcVariant", b =>
                 {
                     b.HasOne("DBStructure.Entities.SlagMode.BlastFurnace", "BlastFurnace")
@@ -544,6 +711,55 @@ namespace DBStructure.Migrations.SlagMode
                     b.Navigation("ComponentGuide");
                 });
 
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatch", b =>
+                {
+                    b.HasOne("DBStructure.Entities.SlagMode.BlastFurnace", "BlastFurnace")
+                        .WithMany()
+                        .HasForeignKey("BfId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BlastFurnace");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatchItem", b =>
+                {
+                    b.HasOne("DBStructure.Entities.SlagMode.ImportBatch", "Batch")
+                        .WithMany("Items")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DBStructure.Entities.SlagMode.ImportedMonth", "ImportedMonth")
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("ImportedMonth");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportedMonth", b =>
+                {
+                    b.HasOne("DBStructure.Entities.SlagMode.ImportBatch", "FirstBatch")
+                        .WithMany()
+                        .HasForeignKey("FirstBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DBStructure.Entities.SlagMode.CalcVariant", "Variant")
+                        .WithOne()
+                        .HasForeignKey("DBStructure.Entities.SlagMode.ImportedMonth", "VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FirstBatch");
+
+                    b.Navigation("Variant");
+                });
+
             modelBuilder.Entity("DBStructure.Entities.SlagMode.BlastFurnace", b =>
                 {
                     b.Navigation("CalcVariants");
@@ -559,6 +775,11 @@ namespace DBStructure.Migrations.SlagMode
             modelBuilder.Entity("DBStructure.Entities.SlagMode.ComponentGuide", b =>
                 {
                     b.Navigation("ComponentVariants");
+                });
+
+            modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatch", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

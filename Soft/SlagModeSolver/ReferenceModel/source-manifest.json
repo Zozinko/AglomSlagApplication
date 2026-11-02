@@ -1,0 +1,21 @@
+{
+  "modelVersion": "lavrov-core-1.26.09.03-r1",
+  "source": "SlagRegimeDPMultiperiod_1.26.09.03_PostgreSQL/SlagRegimeDPMultiperiod.Core",
+  "userAcceptedReference": "2026-11-02",
+  "localReuseAuthorizedByUser": true,
+  "license": "User permission for this local project; no public open-source license was supplied.",
+  "files": {
+    "Models.cs": {
+      "sha256": "a7324cd0e9871c98db9155fed4a060a24dad4b7e0125b2b1d1555a13dfcef115"
+    },
+    "Calculators.cs": {
+      "sha256": "5869fc91b4bac108224359c025d5cd3cdd3db6ca5dd3d1f4947a459f56a24f16"
+    },
+    "BaselineProject.cs": {
+      "sha256": "db8711a0c42be02a4b4badf07d1d5095ed5671f18b2348bc80f00dc6a5b9be05"
+    },
+    "LegacyAgx.cs/default-settings-only": {
+      "sha256": "6dad5c440e3ba03003414170155be4661c0bb59f8ad569ada739ccb3407d1ef2"
+    }
+  }
+}

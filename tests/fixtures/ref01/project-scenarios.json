@@ -1,0 +1,31 @@
+{
+  "fixtureVersion": 1,
+  "source": "historical-base.json",
+  "baseOreAmountMode": "kgPerTHm",
+  "projectOreAmountMode": "fraction",
+  "fluxAmountMode": "kgPerTHm",
+  "copyRule": {
+    "independentDeepCopy": true,
+    "projectName": "Проектный период",
+    "oreAmounts": "base amount / sum of all base ore amounts; no rounding",
+    "otherFields": "copy unchanged before any calculation"
+  },
+  "scenarios": [
+    {
+      "id": "unchanged",
+      "changes": []
+    },
+    {
+      "id": "natural-gas-plus-10",
+      "changes": [
+        {
+          "path": "Blast.NaturalGasM3PerTHm",
+          "operation": "add",
+          "value": 10,
+          "unit": "m3/t hot metal",
+          "expectedInputValue": 112.32
+        }
+      ]
+    }
+  ]
+}

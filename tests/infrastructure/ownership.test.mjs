@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { graphql, example, componentInput, expectErrors } from '../api/helpers.mjs';
+import { allVariantItems, graphqlWithCurrentVersion as graphql, example, componentInput, expectErrors } from '../api/helpers.mjs';
 
 const project = process.env.API_TEST_COMPOSE_PROJECT;
 const composeFile = process.env.API_TEST_COMPOSE_FILE;
@@ -53,7 +53,7 @@ test('OWN-01: PostgreSQL filters mixed-owner parent/children and every bounded r
   const [userParent, userChild] = variants.user;
   const [adminParent, adminChild] = variants.admin;
   sql(`UPDATE "CalcVariants" SET "ParentId"=${adminParent} WHERE "VariantId"=${userChild}; UPDATE "CalcVariants" SET "ParentId"=${userParent} WHERE "VariantId"=${adminChild};`);
-  const query = `query($id:Int!){calcVariantById(variantId:$id){variantId parentId parent{variantId userId} children{variantId userId parentId} componentVariants{calcVariant{variantId parentId}}}}`;
+  const query = `query($id:Int!){calcVariantById(variantId:$id){variantId parentId parent{variantId userId} children{variantId userId parentId} componentVariants{calcVariant{variantId userId parentId}}}}`;
   const child = (await success(query, { id: userChild }, auth.user)).calcVariantById;
   assert.equal(child.parent, null);
   assert.equal(child.parentId, null);
@@ -65,8 +65,9 @@ test('OWN-01: PostgreSQL filters mixed-owner parent/children and every bounded r
   assert.equal(full.parentId, adminParent);
   const adminRead = (await success(query, { id: userParent }, auth.admin)).calcVariantById;
   assert.deepEqual(adminRead.children.map(x => x.variantId), [adminChild]);
-  const nested = await success('{blastFurnaces{calcVariants{variantId userId parentId}} componentGuides{componentVariants{calcVariant{variantId userId parentId}}}}', {}, auth.user);
-  for (const ref of [...nested.blastFurnaces.flatMap(x => x.calcVariants), ...nested.componentGuides.flatMap(x => x.componentVariants.map(c => c.calcVariant))]) {
+  const pages = await allVariantItems({}, auth.user);
+  const opened = await Promise.all(pages.map(async item => (await success(query, { id: item.variantId }, auth.user)).calcVariantById));
+  for (const ref of [...pages, ...opened.flatMap(x => x.componentVariants.map(c => c.calcVariant))]) {
     assert.equal(ref.userId, -1);
     if (ref.variantId === userChild) assert.equal(ref.parentId, null);
   }
@@ -91,9 +92,20 @@ test('OWN-01: both roles cannot update or delete imported originals, including c
     const snapshot = () => sql(`SELECT jsonb_build_object('variant',to_jsonb(v),'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY c."ComponentId") FROM "ComponentVariants" c WHERE c."VariantId"=v."VariantId"))::text FROM "CalcVariants" v WHERE v."VariantId"=${variant.variantId};`);
     const before = snapshot();
     for (const caller of role === 'user' ? ['user', 'admin'] : ['admin']) {
-      expectErrors(await graphql(update, { id: variant.variantId, input: { ...input, variantName: 'must-not-save', isImport: false }, components: [] }, auth[caller]), { code: 'IMPORTED_DATA_READ_ONLY' });
+      for (const [operation, components] of [
+        ['clear components', []],
+        ['edit component snapshot', [componentInput(guide, { consumption: 999, componentName: 'must-not-save' })]],
+        ['replace component', [componentInput(guide, { componentId: -2, componentName: 'replacement-must-not-save' })]],
+      ]) {
+        expectErrors(await graphql(update, {
+          id: variant.variantId,
+          input: { ...input, variantName: 'must-not-save', isImport: false, userId: caller === 'user' ? -2 : -1 },
+          components,
+        }, auth[caller]), { code: 'IMPORTED_DATA_READ_ONLY' });
+        assert.equal(snapshot(), before, `${caller}: ${operation} and owner/flag spoof must leave every stored field unchanged`);
+      }
       expectErrors(await graphql(remove, { id: variant.variantId }, auth[caller]), { code: 'IMPORTED_DATA_DELETE_FORBIDDEN' });
-      assert.equal(snapshot(), before, 'import scalars, owner and component rows must remain unchanged');
+      assert.equal(snapshot(), before, `${caller}: delete refusal must preserve scalars, owner and components`);
     }
   }
 });

@@ -1,0 +1,8 @@
+mutation CreateProjectVariant($sourceVariantId: Int!, $name: String!) {
+  createProjectVariant(sourceVariantId: $sourceVariantId, name: $name) {
+    revision variantId userId bfId variantName calcDate saveTime isImport parentId
+    snapshotJson
+    snapshot { schemaVersion periodKind oreAmountMode source { sourceVariantId comparisonBaseVariantId } }
+    blastFurnace { bfId bfName }
+  }
+}

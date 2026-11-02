@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="..\DBStructure\DBStructure.csproj" Type="Classic C#" />
   <Project Path="..\SlagModeSolver\SlagModeSolver.csproj" Type="Classic C#" />
+  <Project Path="..\ReportImport\ReportImport.csproj" />
   <Project Path="AglomSlagServer.csproj" />
 </Solution>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fixture, operation, example, graphql, document, expectErrors } from '../api/helpers.mjs';
+import { fixture, operation, example, graphqlWithCurrentVersion as graphql, document, expectErrors } from '../api/helpers.mjs';
 
 const project = process.env.API_TEST_COMPOSE_PROJECT;
 const composeFile = process.env.API_TEST_COMPOSE_FILE;

@@ -1,0 +1,8 @@
+query ReferenceDefaultSettings {
+  referenceDefaultSettings {
+    id description modelVersion
+    coefficientCatalog { group key label unit description }
+    coefficients { version coke { key value } productivity { key value } }
+    limits { minViscosity1450 normalViscosity1450 maxViscosity1450 maxGradient7To25 maxGradient1400To1500 dustFeOPct }
+  }
+}

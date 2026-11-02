@@ -1,0 +1,1976 @@
+{
+  "fixtureVersion": 1,
+  "workbook": "baseData/Без названия.xlsx",
+  "sha256": "093a65a94b1218f9b246a9669182e274f9bae141c2136a23c62cb7f5fd2991f7",
+  "values": "cached XLSX values, not recalculated; null means no stored value",
+  "months": {
+    "2008-01": {
+      "Отчетные данные": {
+        "column": "E",
+        "headerCell": "E4",
+        "cells": [
+          {
+            "cell": "E14",
+            "value": 1420.0,
+            "formula": "$C$14",
+            "rawValue": "1420"
+          },
+          {
+            "cell": "E17",
+            "value": 3367.93,
+            "formula": "INDEX(ИД_Производство_чугуна!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "3367.93"
+          },
+          {
+            "cell": "E28",
+            "value": 3116.7,
+            "formula": "INDEX(ИД_Расход_дутья_м3_мин!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "3116.7"
+          },
+          {
+            "cell": "E29",
+            "value": 1201.0,
+            "formula": "INDEX(ИД_Температура_дутья!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "1201"
+          },
+          {
+            "cell": "E41",
+            "value": 0.0,
+            "formula": "$C$41",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E50",
+            "value": 16.79,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "16.79"
+          },
+          {
+            "cell": "E51",
+            "value": 24.98,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "24.98"
+          },
+          {
+            "cell": "E52",
+            "value": 6.84,
+            "formula": "INDEX(ИД_Состав_кол_газа_H2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "6.84"
+          },
+          {
+            "cell": "E73",
+            "value": 0.61,
+            "formula": "INDEX(ИД_шлак_MnO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.61"
+          },
+          {
+            "cell": "E74",
+            "value": 0.27,
+            "formula": "INDEX(ИД_шлак_FeO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.27"
+          },
+          {
+            "cell": "E82",
+            "value": 82.556,
+            "formula": "INDEX(ИД_кокс_М25!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "82.555999999999997"
+          },
+          {
+            "cell": "E84",
+            "value": 9.42,
+            "formula": "INDEX(ИД_кокс_М10!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "9.42"
+          },
+          {
+            "cell": "E85",
+            "value": 45.23,
+            "formula": "INDEX(ИД_кокс_CSR!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "45.23"
+          },
+          {
+            "cell": "E86",
+            "value": 34.53,
+            "formula": "INDEX(ИД_кокс_CRI!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "34.53"
+          },
+          {
+            "cell": "E87",
+            "value": 21.0,
+            "formula": "INDEX(ИД_кокс_plus_80!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "21"
+          }
+        ]
+      },
+      "Шлак": {
+        "column": "E",
+        "headerCell": "E5",
+        "cells": [
+          {
+            "cell": "E8",
+            "value": 306.0,
+            "formula": "'Отчетные данные'!E45",
+            "rawValue": "306"
+          },
+          {
+            "cell": "E9",
+            "value": 18.51,
+            "formula": "'Отчетные данные'!E55",
+            "rawValue": "18.510000000000002"
+          },
+          {
+            "cell": "E10",
+            "value": 2.67,
+            "formula": "'Отчетные данные'!E93",
+            "rawValue": "2.67"
+          },
+          {
+            "cell": "E11",
+            "value": 3.2,
+            "formula": "'Отчетные данные'!E31",
+            "rawValue": "3.2"
+          },
+          {
+            "cell": "E12",
+            "value": 23.95,
+            "formula": "'Отчетные данные'!E33",
+            "rawValue": "23.95"
+          },
+          {
+            "cell": "E13",
+            "value": 102.32,
+            "formula": "'Отчетные данные'!E34",
+            "rawValue": "102.32"
+          },
+          {
+            "cell": "E14",
+            "value": 0.851,
+            "formula": "'Отчетные данные'!E6",
+            "rawValue": "0.85099999999999998"
+          },
+          {
+            "cell": "E15",
+            "value": 0.02,
+            "formula": "'Отчетные данные'!E8",
+            "rawValue": "0.02"
+          },
+          {
+            "cell": "E16",
+            "value": 0.576,
+            "formula": "'Отчетные данные'!E7",
+            "rawValue": "0.57599999999999996"
+          },
+          {
+            "cell": "E17",
+            "value": 4.714,
+            "formula": "'Отчетные данные'!E13",
+            "rawValue": "4.7140000000000004"
+          },
+          {
+            "cell": "E18",
+            "value": 0.053,
+            "formula": "'Отчетные данные'!E9",
+            "rawValue": "5.2999999999999999E-2"
+          },
+          {
+            "cell": "E19",
+            "value": 0.1,
+            "formula": "'Отчетные данные'!E10",
+            "rawValue": "0.1"
+          },
+          {
+            "cell": "E20",
+            "value": 34.96,
+            "formula": "'Отчетные данные'!E71",
+            "rawValue": "34.96"
+          },
+          {
+            "cell": "E21",
+            "value": 36.45,
+            "formula": "'Отчетные данные'!E69",
+            "rawValue": "36.450000000000003"
+          },
+          {
+            "cell": "E22",
+            "value": 13.87,
+            "formula": "'Отчетные данные'!E70",
+            "rawValue": "13.87"
+          },
+          {
+            "cell": "E23",
+            "value": 9.34,
+            "formula": "'Отчетные данные'!E72",
+            "rawValue": "9.34"
+          },
+          {
+            "cell": "E24",
+            "value": 0.65,
+            "formula": "'Отчетные данные'!E46",
+            "rawValue": "0.65"
+          },
+          {
+            "cell": "E25",
+            "value": 1.13,
+            "formula": "'Отчетные данные'!E75",
+            "rawValue": "1.1299999999999999"
+          },
+          {
+            "cell": "E26",
+            "value": 381.2,
+            "formula": "INDEX(ИД_Р_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "381.2"
+          },
+          {
+            "cell": "E27",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_3!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E28",
+            "value": 651.4,
+            "formula": "INDEX(ИД_Р_Агл_фаб_4!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "651.4"
+          },
+          {
+            "cell": "E29",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_5!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E30",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агломерат_неочищенный!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E31",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_яма!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E32",
+            "value": 596.0,
+            "formula": "INDEX(ИД_Р_Окат_Сокол_неофлюсов!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "596"
+          },
+          {
+            "cell": "E33",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Костом_неофлюсов.!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E34",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Лебед!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E35",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Качкан!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E36",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Михайл!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E37",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Шлак_Свароч!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E38",
+            "value": 2.4,
+            "formula": "INDEX(ИД_Р_Королек!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.4"
+          },
+          {
+            "cell": "E39",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Дом_присад_10_80!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E40",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_мих._доменная!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E41",
+            "value": 26.8,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Жайремская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "26.8"
+          },
+          {
+            "cell": "E42",
+            "value": 29.5,
+            "formula": "INDEX(ИД_Р_Отсев_агломерата!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "29.5"
+          },
+          {
+            "cell": "E43",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Низгуловская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E45",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E46",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Плавик._шпат!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E47",
+            "value": 21.6,
+            "formula": "INDEX(ИД_Р_Кварцит!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "21.6"
+          },
+          {
+            "cell": "E48",
+            "value": 2.0,
+            "formula": "INDEX(ИД_Р_Шлак_Фракц!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2"
+          },
+          {
+            "cell": "E50",
+            "value": 489.1,
+            "formula": "'Отчетные данные'!E21",
+            "rawValue": "489.1"
+          },
+          {
+            "cell": "E51",
+            "value": 1450.0,
+            "formula": null,
+            "rawValue": "1450"
+          },
+          {
+            "cell": "E53",
+            "value": 56.6,
+            "formula": "INDEX(ИД_Агл_фаб_2!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "56.6"
+          },
+          {
+            "cell": "E54",
+            "value": 10.101,
+            "formula": "INDEX(ИД_Агл_фаб_2!$H:$H,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "10.101000000000001"
+          },
+          {
+            "cell": "E55",
+            "value": 69.7,
+            "formula": "INDEX(ИД_Агл_фаб_2!$F:$F,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "69.7"
+          },
+          {
+            "cell": "E56",
+            "value": 5.48,
+            "formula": "INDEX(ИД_Агл_фаб_2!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "5.48"
+          },
+          {
+            "cell": "E57",
+            "value": 1.88,
+            "formula": "INDEX(ИД_Агл_фаб_2!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.88"
+          },
+          {
+            "cell": "E58",
+            "value": 9.82,
+            "formula": "INDEX(ИД_Агл_фаб_2!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "9.82"
+          },
+          {
+            "cell": "E59",
+            "value": 1.99,
+            "formula": "INDEX(ИД_Агл_фаб_2!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.99"
+          },
+          {
+            "cell": "E60",
+            "value": 0.02,
+            "formula": "INDEX(ИД_Агл_фаб_2!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.02"
+          },
+          {
+            "cell": "E61",
+            "value": 0.029,
+            "formula": "INDEX(ИД_Агл_фаб_2!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.9000000000000001E-2"
+          },
+          {
+            "cell": "E62",
+            "value": 0.32,
+            "formula": "INDEX(ИД_Агл_фаб_2!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.32"
+          },
+          {
+            "cell": "E63",
+            "value": 0.022,
+            "formula": "INDEX(ИД_Агл_фаб_2!$Q:$Q,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.1999999999999999E-2"
+          },
+          {
+            "cell": "E64",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E65",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$D:$D,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E66",
+            "value": 0.296,
+            "formula": "INDEX(ИД_Агл_фаб_2!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.29599999999999999"
+          },
+          {
+            "cell": "E67",
+            "value": 0.015,
+            "formula": "INDEX(ИД_Агл_фаб_2!$S:$S,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.4999999999999999E-2"
+          },
+          {
+            "cell": "E293",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E294",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E295",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E296",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E297",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E298",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E299",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E300",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E301",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E302",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E303",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E304",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E305",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E306",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E307",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "E339",
+            "value": 52.2,
+            "formula": "INDEX(ИД_Известняк!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "52.2"
+          },
+          {
+            "cell": "E340",
+            "value": 0.12,
+            "formula": "INDEX(ИД_Известняк!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.12"
+          },
+          {
+            "cell": "E341",
+            "value": 0.1,
+            "formula": "INDEX(ИД_Известняк!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.1"
+          },
+          {
+            "cell": "E342",
+            "value": 3.14,
+            "formula": "INDEX(ИД_Известняк!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "3.14"
+          },
+          {
+            "cell": "E343",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E344",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E345",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E346",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E347",
+            "value": 44.3,
+            "formula": "INDEX(ИД_Известняк!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "44.3"
+          },
+          {
+            "cell": "E385",
+            "value": 12.359,
+            "formula": "'Отчетные данные'!E22",
+            "rawValue": "12.359"
+          },
+          {
+            "cell": "E386",
+            "value": 0.407,
+            "formula": "'Отчетные данные'!E23",
+            "rawValue": "0.40699999999999997"
+          },
+          {
+            "cell": "E387",
+            "value": 1.23,
+            "formula": "'Отчетные данные'!E24",
+            "rawValue": "1.23"
+          },
+          {
+            "cell": "E388",
+            "value": 5.405,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "5.4050000000000002"
+          },
+          {
+            "cell": "E389",
+            "value": 6.27,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.27"
+          },
+          {
+            "cell": "E390",
+            "value": 49.2,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "49.2"
+          },
+          {
+            "cell": "E391",
+            "value": 24.98,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "24.98"
+          },
+          {
+            "cell": "E392",
+            "value": 1.98,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.98"
+          },
+          {
+            "cell": "E393",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "E550",
+            "value": 1032.6,
+            "formula": null,
+            "rawValue": "1032.5999999999999"
+          },
+          {
+            "cell": "E552",
+            "value": 1687.3,
+            "formula": null,
+            "rawValue": "1687.3"
+          }
+        ]
+      }
+    },
+    "2025-11": {
+      "Отчетные данные": {
+        "column": "HK",
+        "headerCell": "HK4",
+        "cells": [
+          {
+            "cell": "HK14",
+            "value": 1420.0,
+            "formula": null,
+            "rawValue": "1420"
+          },
+          {
+            "cell": "HK17",
+            "value": 3789.01,
+            "formula": "INDEX(ИД_Производство_чугуна!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "3789.01"
+          },
+          {
+            "cell": "HK28",
+            "value": 2500.0,
+            "formula": "INDEX(ИД_Расход_дутья_м3_мин!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "2500"
+          },
+          {
+            "cell": "HK29",
+            "value": 1250.0,
+            "formula": "INDEX(ИД_Температура_дутья!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "1250"
+          },
+          {
+            "cell": "HK41",
+            "value": 0.0,
+            "formula": null,
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK50",
+            "value": 19.19,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "19.190000000000001"
+          },
+          {
+            "cell": "HK51",
+            "value": 22.09,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "22.09"
+          },
+          {
+            "cell": "HK52",
+            "value": 14.28,
+            "formula": "INDEX(ИД_Состав_кол_газа_H2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "14.28"
+          },
+          {
+            "cell": "HK73",
+            "value": 0.28,
+            "formula": "INDEX(ИД_шлак_MnO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.28000000000000003"
+          },
+          {
+            "cell": "HK74",
+            "value": 0.41,
+            "formula": "INDEX(ИД_шлак_FeO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.41"
+          },
+          {
+            "cell": "HK82",
+            "value": 90.68,
+            "formula": "INDEX(ИД_кокс_М25!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "90.68"
+          },
+          {
+            "cell": "HK84",
+            "value": 6.3,
+            "formula": "INDEX(ИД_кокс_М10!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "6.3"
+          },
+          {
+            "cell": "HK85",
+            "value": 57.1,
+            "formula": "INDEX(ИД_кокс_CSR!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "57.1"
+          },
+          {
+            "cell": "HK86",
+            "value": 30.3,
+            "formula": "INDEX(ИД_кокс_CRI!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "30.3"
+          },
+          {
+            "cell": "HK87",
+            "value": 10.3,
+            "formula": "INDEX(ИД_кокс_plus_80!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "10.3"
+          }
+        ]
+      },
+      "Шлак": {
+        "column": "HK",
+        "headerCell": "HK5",
+        "cells": [
+          {
+            "cell": "HK8",
+            "value": 269.64,
+            "formula": "'Отчетные данные'!HK45",
+            "rawValue": "269.64"
+          },
+          {
+            "cell": "HK9",
+            "value": 5.77,
+            "formula": "'Отчетные данные'!HK55",
+            "rawValue": "5.77"
+          },
+          {
+            "cell": "HK10",
+            "value": 2.64,
+            "formula": "'Отчетные данные'!HK93",
+            "rawValue": "2.64"
+          },
+          {
+            "cell": "HK11",
+            "value": 25.0,
+            "formula": "'Отчетные данные'!HK31",
+            "rawValue": "25"
+          },
+          {
+            "cell": "HK12",
+            "value": 30.89,
+            "formula": "'Отчетные данные'!HK33",
+            "rawValue": "30.89"
+          },
+          {
+            "cell": "HK13",
+            "value": 207.504,
+            "formula": "'Отчетные данные'!HK34",
+            "rawValue": "207.50399999999999"
+          },
+          {
+            "cell": "HK14",
+            "value": 0.527,
+            "formula": "'Отчетные данные'!HK6",
+            "rawValue": "0.52700000000000002"
+          },
+          {
+            "cell": "HK15",
+            "value": 0.019,
+            "formula": "'Отчетные данные'!HK8",
+            "rawValue": "1.9E-2"
+          },
+          {
+            "cell": "HK16",
+            "value": 0.232,
+            "formula": "'Отчетные данные'!HK7",
+            "rawValue": "0.23200000000000001"
+          },
+          {
+            "cell": "HK17",
+            "value": 4.649,
+            "formula": "'Отчетные данные'!HK13",
+            "rawValue": "4.649"
+          },
+          {
+            "cell": "HK18",
+            "value": 0.056,
+            "formula": "'Отчетные данные'!HK9",
+            "rawValue": "5.6000000000000001E-2"
+          },
+          {
+            "cell": "HK19",
+            "value": 0.035,
+            "formula": "'Отчетные данные'!HK10",
+            "rawValue": "3.5000000000000003E-2"
+          },
+          {
+            "cell": "HK20",
+            "value": 41.38,
+            "formula": "'Отчетные данные'!HK71",
+            "rawValue": "41.38"
+          },
+          {
+            "cell": "HK21",
+            "value": 41.74,
+            "formula": "'Отчетные данные'!HK69",
+            "rawValue": "41.74"
+          },
+          {
+            "cell": "HK22",
+            "value": 7.39,
+            "formula": "'Отчетные данные'!HK70",
+            "rawValue": "7.39"
+          },
+          {
+            "cell": "HK23",
+            "value": 8.62,
+            "formula": "'Отчетные данные'!HK72",
+            "rawValue": "8.6199999999999992"
+          },
+          {
+            "cell": "HK24",
+            "value": 0.52,
+            "formula": "'Отчетные данные'!HK46",
+            "rawValue": "0.52"
+          },
+          {
+            "cell": "HK25",
+            "value": 0.68,
+            "formula": "'Отчетные данные'!HK75",
+            "rawValue": "0.68"
+          },
+          {
+            "cell": "HK26",
+            "value": 3.9,
+            "formula": "INDEX(ИД_Р_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "3.9"
+          },
+          {
+            "cell": "HK27",
+            "value": 16.1,
+            "formula": "INDEX(ИД_Р_Агл_фаб_3!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "16.100000000000001"
+          },
+          {
+            "cell": "HK28",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_4!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK29",
+            "value": 795.2,
+            "formula": "INDEX(ИД_Р_Агл_фаб_5!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "795.2"
+          },
+          {
+            "cell": "HK30",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агломерат_неочищенный!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK31",
+            "value": 181.3,
+            "formula": "INDEX(ИД_Р_Агл_яма!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "181.3"
+          },
+          {
+            "cell": "HK32",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат_Сокол_неофлюсов!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK33",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Костом_неофлюсов.!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK34",
+            "value": 215.8,
+            "formula": "INDEX(ИД_Р_Окат.Лебед!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "215.8"
+          },
+          {
+            "cell": "HK35",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Качкан!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK36",
+            "value": 343.8,
+            "formula": "INDEX(ИД_Р_Окат.Михайл!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "343.8"
+          },
+          {
+            "cell": "HK37",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Шлак_Свароч!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK38",
+            "value": 14.7,
+            "formula": "INDEX(ИД_Р_Королек!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "14.7"
+          },
+          {
+            "cell": "HK39",
+            "value": 19.7,
+            "formula": "INDEX(ИД_Р_Дом_присад_10_80!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "19.7"
+          },
+          {
+            "cell": "HK40",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_мих._доменная!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK41",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Жайремская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK42",
+            "value": 32.2,
+            "formula": "INDEX(ИД_Р_Отсев_агломерата!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "32.200000000000003"
+          },
+          {
+            "cell": "HK43",
+            "value": 23.0,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Низгуловская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "23"
+          },
+          {
+            "cell": "HK45",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK46",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Плавик._шпат!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK47",
+            "value": 1.8,
+            "formula": "INDEX(ИД_Р_Кварцит!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.8"
+          },
+          {
+            "cell": "HK48",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Шлак_Фракц!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK50",
+            "value": 374.7,
+            "formula": "'Отчетные данные'!HK21",
+            "rawValue": "374.7"
+          },
+          {
+            "cell": "HK51",
+            "value": 1450.0,
+            "formula": null,
+            "rawValue": "1450"
+          },
+          {
+            "cell": "HK53",
+            "value": 56.24,
+            "formula": "INDEX(ИД_Агл_фаб_2!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "56.24"
+          },
+          {
+            "cell": "HK54",
+            "value": 12.7,
+            "formula": "INDEX(ИД_Агл_фаб_2!$H:$H,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "12.7"
+          },
+          {
+            "cell": "HK55",
+            "value": 66.2,
+            "formula": "INDEX(ИД_Агл_фаб_2!$F:$F,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "66.2"
+          },
+          {
+            "cell": "HK56",
+            "value": 6.07,
+            "formula": "INDEX(ИД_Агл_фаб_2!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.07"
+          },
+          {
+            "cell": "HK57",
+            "value": 1.05,
+            "formula": "INDEX(ИД_Агл_фаб_2!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.05"
+          },
+          {
+            "cell": "HK58",
+            "value": 11.3,
+            "formula": "INDEX(ИД_Агл_фаб_2!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "11.3"
+          },
+          {
+            "cell": "HK59",
+            "value": 1.78,
+            "formula": "INDEX(ИД_Агл_фаб_2!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.78"
+          },
+          {
+            "cell": "HK60",
+            "value": 0.029,
+            "formula": "INDEX(ИД_Агл_фаб_2!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.9000000000000001E-2"
+          },
+          {
+            "cell": "HK61",
+            "value": 0.038,
+            "formula": "INDEX(ИД_Агл_фаб_2!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "3.7999999999999999E-2"
+          },
+          {
+            "cell": "HK62",
+            "value": 0.255,
+            "formula": "INDEX(ИД_Агл_фаб_2!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.255"
+          },
+          {
+            "cell": "HK63",
+            "value": 0.024,
+            "formula": "INDEX(ИД_Агл_фаб_2!$Q:$Q,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.4E-2"
+          },
+          {
+            "cell": "HK64",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK65",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$D:$D,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK66",
+            "value": 0.215,
+            "formula": "INDEX(ИД_Агл_фаб_2!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.215"
+          },
+          {
+            "cell": "HK67",
+            "value": 0.044,
+            "formula": "INDEX(ИД_Агл_фаб_2!$S:$S,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "4.3999999999999997E-2"
+          },
+          {
+            "cell": "HK293",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK294",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK295",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK296",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK297",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK298",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK299",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK300",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK301",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK302",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK303",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK304",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK305",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK306",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK307",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HK339",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK340",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK341",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK342",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK343",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK344",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK345",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK346",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK347",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK385",
+            "value": 9.49,
+            "formula": "'Отчетные данные'!HK22",
+            "rawValue": "9.49"
+          },
+          {
+            "cell": "HK386",
+            "value": 0.36,
+            "formula": "'Отчетные данные'!HK23",
+            "rawValue": "0.36"
+          },
+          {
+            "cell": "HK387",
+            "value": 0.27,
+            "formula": "'Отчетные данные'!HK24",
+            "rawValue": "0.27"
+          },
+          {
+            "cell": "HK388",
+            "value": 6.938,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.9379999999999997"
+          },
+          {
+            "cell": "HK389",
+            "value": 6.1,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.1"
+          },
+          {
+            "cell": "HK390",
+            "value": 48.5,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "48.5"
+          },
+          {
+            "cell": "HK391",
+            "value": 23.2,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "23.2"
+          },
+          {
+            "cell": "HK392",
+            "value": 2.34,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.34"
+          },
+          {
+            "cell": "HK393",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HK550",
+            "value": 996.5,
+            "formula": null,
+            "rawValue": "996.5"
+          },
+          {
+            "cell": "HK552",
+            "value": 1645.7,
+            "formula": null,
+            "rawValue": "1645.7"
+          }
+        ]
+      }
+    },
+    "2026-06": {
+      "Отчетные данные": {
+        "column": "HR",
+        "headerCell": "HR4",
+        "cells": [
+          {
+            "cell": "HR14",
+            "value": 1420.0,
+            "formula": null,
+            "rawValue": "1420"
+          },
+          {
+            "cell": "HR17",
+            "value": 4102.1,
+            "formula": "INDEX(ИД_Производство_чугуна!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "4102.1000000000004"
+          },
+          {
+            "cell": "HR28",
+            "value": 2633.3,
+            "formula": "INDEX(ИД_Расход_дутья_м3_мин!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "2633.3"
+          },
+          {
+            "cell": "HR29",
+            "value": 1246.0,
+            "formula": "INDEX(ИД_Температура_дутья!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "1246"
+          },
+          {
+            "cell": "HR41",
+            "value": 0.0,
+            "formula": null,
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR50",
+            "value": 18.99,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "18.989999999999998"
+          },
+          {
+            "cell": "HR51",
+            "value": 21.96,
+            "formula": "INDEX(ИД_Состав_кол_газа_СО!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "21.96"
+          },
+          {
+            "cell": "HR52",
+            "value": 13.4,
+            "formula": "INDEX(ИД_Состав_кол_газа_H2!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "13.4"
+          },
+          {
+            "cell": "HR73",
+            "value": 0.26,
+            "formula": "INDEX(ИД_шлак_MnO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.26"
+          },
+          {
+            "cell": "HR74",
+            "value": 0.37,
+            "formula": "INDEX(ИД_шлак_FeO!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "0.37"
+          },
+          {
+            "cell": "HR82",
+            "value": 91.18,
+            "formula": "INDEX(ИД_кокс_М25!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "91.18"
+          },
+          {
+            "cell": "HR84",
+            "value": 5.86,
+            "formula": "INDEX(ИД_кокс_М10!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "5.86"
+          },
+          {
+            "cell": "HR85",
+            "value": 59.2,
+            "formula": "INDEX(ИД_кокс_CSR!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "59.2"
+          },
+          {
+            "cell": "HR86",
+            "value": 29.5,
+            "formula": "INDEX(ИД_кокс_CRI!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "29.5"
+          },
+          {
+            "cell": "HR87",
+            "value": 14.6,
+            "formula": "INDEX(ИД_кокс_plus_80!$D:$D,COLUMN()-COLUMN($E$30)+2)",
+            "rawValue": "14.6"
+          }
+        ]
+      },
+      "Шлак": {
+        "column": "HR",
+        "headerCell": "HR5",
+        "cells": [
+          {
+            "cell": "HR8",
+            "value": 240.5,
+            "formula": "'Отчетные данные'!HR45",
+            "rawValue": "240.5"
+          },
+          {
+            "cell": "HR9",
+            "value": 9.0,
+            "formula": "'Отчетные данные'!HR55",
+            "rawValue": "9"
+          },
+          {
+            "cell": "HR10",
+            "value": 2.75,
+            "formula": "'Отчетные данные'!HR93",
+            "rawValue": "2.75"
+          },
+          {
+            "cell": "HR11",
+            "value": 8.0,
+            "formula": "'Отчетные данные'!HR31",
+            "rawValue": "8"
+          },
+          {
+            "cell": "HR12",
+            "value": 31.07,
+            "formula": "'Отчетные данные'!HR33",
+            "rawValue": "31.07"
+          },
+          {
+            "cell": "HR13",
+            "value": 192.5,
+            "formula": "'Отчетные данные'!HR34",
+            "rawValue": "192.5"
+          },
+          {
+            "cell": "HR14",
+            "value": 0.382,
+            "formula": "'Отчетные данные'!HR6",
+            "rawValue": "0.38200000000000001"
+          },
+          {
+            "cell": "HR15",
+            "value": 0.021,
+            "formula": "'Отчетные данные'!HR8",
+            "rawValue": "2.1000000000000001E-2"
+          },
+          {
+            "cell": "HR16",
+            "value": 0.169,
+            "formula": "'Отчетные данные'!HR7",
+            "rawValue": "0.16900000000000001"
+          },
+          {
+            "cell": "HR17",
+            "value": 4.783,
+            "formula": "'Отчетные данные'!HR13",
+            "rawValue": "4.7830000000000004"
+          },
+          {
+            "cell": "HR18",
+            "value": 0.042,
+            "formula": "'Отчетные данные'!HR9",
+            "rawValue": "4.2000000000000003E-2"
+          },
+          {
+            "cell": "HR19",
+            "value": 0.02,
+            "formula": "'Отчетные данные'!HR10",
+            "rawValue": "0.02"
+          },
+          {
+            "cell": "HR20",
+            "value": 42.36,
+            "formula": "'Отчетные данные'!HR71",
+            "rawValue": "42.36"
+          },
+          {
+            "cell": "HR21",
+            "value": 41.58,
+            "formula": "'Отчетные данные'!HR69",
+            "rawValue": "41.58"
+          },
+          {
+            "cell": "HR22",
+            "value": 7.41,
+            "formula": "'Отчетные данные'!HR70",
+            "rawValue": "7.41"
+          },
+          {
+            "cell": "HR23",
+            "value": 7.11,
+            "formula": "'Отчетные данные'!HR72",
+            "rawValue": "7.11"
+          },
+          {
+            "cell": "HR24",
+            "value": 0.54,
+            "formula": "'Отчетные данные'!HR46",
+            "rawValue": "0.54"
+          },
+          {
+            "cell": "HR25",
+            "value": 0.48,
+            "formula": "'Отчетные данные'!HR75",
+            "rawValue": "0.48"
+          },
+          {
+            "cell": "HR26",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR27",
+            "value": 3.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_3!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "3"
+          },
+          {
+            "cell": "HR28",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_фаб_4!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR29",
+            "value": 911.8,
+            "formula": "INDEX(ИД_Р_Агл_фаб_5!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "911.8"
+          },
+          {
+            "cell": "HR30",
+            "value": 5.0,
+            "formula": "INDEX(ИД_Р_Агломерат_неочищенный!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "5"
+          },
+          {
+            "cell": "HR31",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Агл_яма!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR32",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат_Сокол_неофлюсов!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR33",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Костом_неофлюсов.!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR34",
+            "value": 258.6,
+            "formula": "INDEX(ИД_Р_Окат.Лебед!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "258.60000000000002"
+          },
+          {
+            "cell": "HR35",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Окат.Качкан!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR36",
+            "value": 411.8,
+            "formula": "INDEX(ИД_Р_Окат.Михайл!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "411.8"
+          },
+          {
+            "cell": "HR37",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Шлак_Свароч!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR38",
+            "value": 19.0,
+            "formula": "INDEX(ИД_Р_Королек!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "19"
+          },
+          {
+            "cell": "HR39",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Дом_присад_10_80!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR40",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_мих._доменная!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR41",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Жайремская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR42",
+            "value": 30.6,
+            "formula": "INDEX(ИД_Р_Отсев_агломерата!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "30.6"
+          },
+          {
+            "cell": "HR43",
+            "value": 14.8,
+            "formula": "INDEX(ИД_Р_Руда_Марг_Низгуловская!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "14.8"
+          },
+          {
+            "cell": "HR45",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR46",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Плавик._шпат!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR47",
+            "value": 0.7,
+            "formula": "INDEX(ИД_Р_Кварцит!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.7"
+          },
+          {
+            "cell": "HR48",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Р_Шлак_Фракц!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR50",
+            "value": 372.7,
+            "formula": "'Отчетные данные'!HR21",
+            "rawValue": "372.7"
+          },
+          {
+            "cell": "HR51",
+            "value": 1456.0,
+            "formula": null,
+            "rawValue": "1456"
+          },
+          {
+            "cell": "HR53",
+            "value": 55.36,
+            "formula": "INDEX(ИД_Агл_фаб_2!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "55.36"
+          },
+          {
+            "cell": "HR54",
+            "value": 12.1,
+            "formula": "INDEX(ИД_Агл_фаб_2!$H:$H,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "12.1"
+          },
+          {
+            "cell": "HR55",
+            "value": 65.3,
+            "formula": "INDEX(ИД_Агл_фаб_2!$F:$F,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "65.3"
+          },
+          {
+            "cell": "HR56",
+            "value": 6.28,
+            "formula": "INDEX(ИД_Агл_фаб_2!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.28"
+          },
+          {
+            "cell": "HR57",
+            "value": 1.15,
+            "formula": "INDEX(ИД_Агл_фаб_2!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.1499999999999999"
+          },
+          {
+            "cell": "HR58",
+            "value": 12.3,
+            "formula": "INDEX(ИД_Агл_фаб_2!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "12.3"
+          },
+          {
+            "cell": "HR59",
+            "value": 1.8,
+            "formula": "INDEX(ИД_Агл_фаб_2!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "1.8"
+          },
+          {
+            "cell": "HR60",
+            "value": 0.029,
+            "formula": "INDEX(ИД_Агл_фаб_2!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.9000000000000001E-2"
+          },
+          {
+            "cell": "HR61",
+            "value": 0.06,
+            "formula": "INDEX(ИД_Агл_фаб_2!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.06"
+          },
+          {
+            "cell": "HR62",
+            "value": 0.227,
+            "formula": "INDEX(ИД_Агл_фаб_2!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.22700000000000001"
+          },
+          {
+            "cell": "HR63",
+            "value": 0.026,
+            "formula": "INDEX(ИД_Агл_фаб_2!$Q:$Q,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.5999999999999999E-2"
+          },
+          {
+            "cell": "HR64",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR65",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Агл_фаб_2!$D:$D,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR66",
+            "value": 0.157,
+            "formula": "INDEX(ИД_Агл_фаб_2!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0.157"
+          },
+          {
+            "cell": "HR67",
+            "value": 0.028,
+            "formula": "INDEX(ИД_Агл_фаб_2!$S:$S,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.8000000000000001E-2"
+          },
+          {
+            "cell": "HR293",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR294",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR295",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR296",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR297",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR298",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR299",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR300",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR301",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR302",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR303",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR304",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR305",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR306",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR307",
+            "value": null,
+            "formula": null,
+            "rawValue": null
+          },
+          {
+            "cell": "HR339",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR340",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR341",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR342",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR343",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$M:$M,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR344",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$N:$N,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR345",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR346",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$P:$P,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR347",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Известняк!$E:$E,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR385",
+            "value": 8.9,
+            "formula": "'Отчетные данные'!HR22",
+            "rawValue": "8.9"
+          },
+          {
+            "cell": "HR386",
+            "value": 0.4,
+            "formula": "'Отчетные данные'!HR23",
+            "rawValue": "0.4"
+          },
+          {
+            "cell": "HR387",
+            "value": 0.28,
+            "formula": "'Отчетные данные'!HR24",
+            "rawValue": "0.28000000000000003"
+          },
+          {
+            "cell": "HR388",
+            "value": 6.938,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$G:$G,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "6.9379999999999997"
+          },
+          {
+            "cell": "HR389",
+            "value": 5.625,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$I:$I,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "5.625"
+          },
+          {
+            "cell": "HR390",
+            "value": 49.85,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$J:$J,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "49.85"
+          },
+          {
+            "cell": "HR391",
+            "value": 22.3,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$L:$L,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "22.3"
+          },
+          {
+            "cell": "HR392",
+            "value": 2.11,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$K:$K,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "2.11"
+          },
+          {
+            "cell": "HR393",
+            "value": 0.0,
+            "formula": "INDEX(ИД_Зола_с_блока_1!$O:$O,COLUMN()-COLUMN($E$31)+2)",
+            "rawValue": "0"
+          },
+          {
+            "cell": "HR550",
+            "value": 919.8,
+            "formula": null,
+            "rawValue": "919.8"
+          },
+          {
+            "cell": "HR552",
+            "value": 1654.6,
+            "formula": null,
+            "rawValue": "1654.6"
+          }
+        ]
+      }
+    }
+  }
+}

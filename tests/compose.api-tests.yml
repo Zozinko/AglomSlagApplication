@@ -36,6 +36,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      CORS_ALLOWED_ORIGINS: http://localhost:4173
       JWT_SIGNING_KEY: ${API_TEST_JWT_KEY:?Use Run-ApiTests.ps1}
       JWT_ISSUER: aglom-tests
       JWT_AUDIENCE: aglom-test-clients

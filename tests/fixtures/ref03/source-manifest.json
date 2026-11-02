@@ -1,0 +1,21 @@
+{
+  "source": "baseData/Без названия.xlsx",
+  "sourceSha256": "093a65a94b1218f9b246a9669182e274f9bae141c2136a23c62cb7f5fd2991f7",
+  "notes": "Only retained original A labels, report D units and E/HK/HR source values/formula caches; strings decoded to inlineStr. No cell values recalculated. Other worksheets absent.",
+  "sheets": {
+    "Отчетные данные": {
+      "cells": 80,
+      "numericCells": 45,
+      "formulaCells": 45,
+      "missingCaches": 0
+    },
+    "Шлак": {
+      "cells": 1448,
+      "numericCells": 1029,
+      "formulaCells": 1026,
+      "missingCaches": 0
+    }
+  },
+  "fixtureSha256": "c087500da01c7039b53101b94bbf4b0df108f80bb95e50f1ad61789008d15477",
+  "fixtureBytes": 15747
+}

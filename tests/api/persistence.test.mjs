@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { componentInput, document, example, expectErrors, fixture, graphql, operation } from './helpers.mjs';
+import { allVariantItems, componentInput, document, example, expectErrors, fixture, graphqlWithCurrentVersion as graphql, operation } from './helpers.mjs';
 
 async function success(query, variables = {}) {
   const result = await graphql(query, variables);
@@ -51,14 +51,16 @@ test('all published relations contain their complete bounded data after separate
   const unrelated = await f.variant(otherFurnace.bfId, [componentInput(otherGuide)]);
   const expectedIds = [first.variantId, second.variantId].sort((a, b) => a - b);
 
-  const roots = await success(`{ blastFurnaces { bfId calcVariants { variantId bfId variantName } }
-    componentGuides { componentId componentVariants { variantId componentId componentName
-      calcVariant { variantId variantName }
-      componentGuide { componentId componentName } } }
-    calcVariants { ${variantFields} } }`);
-  assert.deepEqual(roots.blastFurnaces.find(x => x.bfId === furnace.bfId).calcVariants.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
-  assert.deepEqual(roots.blastFurnaces.find(x => x.bfId === otherFurnace.bfId).calcVariants.map(x => x.variantId), [unrelated.variantId]);
-  const guideRows = roots.componentGuides.find(x => x.componentId === guide.componentId).componentVariants;
+  const catalogs = await success('{blastFurnaces{bfId bfName} componentGuides{componentId componentName}}');
+  assert.ok(catalogs.blastFurnaces.some(x => x.bfId === furnace.bfId));
+  assert.ok(catalogs.componentGuides.some(x => x.componentId === guide.componentId));
+  const furnaceRows = await allVariantItems({ bfId: furnace.bfId });
+  const otherRows = await allVariantItems({ bfId: otherFurnace.bfId });
+  assert.deepEqual(furnaceRows.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
+  assert.deepEqual(otherRows.map(x => x.variantId), [unrelated.variantId]);
+  const details = await Promise.all([...furnaceRows, ...otherRows].map(async row =>
+    (await success(variantQuery, { id: row.variantId })).calcVariantById));
+  const guideRows = details.flatMap(x => x.componentVariants).filter(x => x.componentId === guide.componentId);
   assert.deepEqual(guideRows.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
   for (const row of guideRows) {
     assert.equal(row.componentGuide.componentId, guide.componentId);
@@ -66,7 +68,7 @@ test('all published relations contain their complete bounded data after separate
     assert.equal(row.calcVariant.variantId, row.variantId);
   }
   const single = (await success(variantQuery, { id: first.variantId })).calcVariantById;
-  assert.deepEqual(single, roots.calcVariants.find(x => x.variantId === first.variantId));
+  assert.deepEqual(single, details.find(x => x.variantId === first.variantId));
   assert.equal(single.parent, null);
   assert.deepEqual(single.children, []);
   assert.equal(single.componentVariants[0].calcVariant.variantId, first.variantId);
@@ -75,17 +77,20 @@ test('all published relations contain their complete bounded data after separate
   assert.equal(single.componentVariants[0].componentName, 'First snapshot');
 
   const renamedFurnace = await success(`mutation($id: Int!, $name: String!) {
-    updateBlastFurnace(bfId: $id, bfName: $name) { bfId calcVariants { variantId } }
+    updateBlastFurnace(bfId: $id, bfName: $name) { bfId bfName }
   }`, { id: furnace.bfId, name: `${furnace.bfName}-renamed` });
-  assert.deepEqual(renamedFurnace.updateBlastFurnace.calcVariants.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
+  assert.equal(renamedFurnace.updateBlastFurnace.bfId, furnace.bfId);
+  assert.deepEqual((await allVariantItems({ bfId: furnace.bfId })).map(x => x.variantId).sort((a,b) => a-b), expectedIds);
   const input = { ...example('UpdateComponentGuide').input, componentName: `${guide.componentName}-renamed` };
   const renamedGuide = await success(`mutation($id: Int!, $input: ComponentGuideInput!) {
-    updateComponentGuide(componentId: $id, input: $input) { componentId componentVariants {
-      variantId calcVariant { variantId } componentGuide { componentId componentName }
-    } }
+    updateComponentGuide(componentId: $id, input: $input) { componentId componentName }
   }`, { id: guide.componentId, input });
-  assert.deepEqual(renamedGuide.updateComponentGuide.componentVariants.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
-  assert.ok(renamedGuide.updateComponentGuide.componentVariants.every(x => x.componentGuide.componentName === input.componentName));
+  assert.equal(renamedGuide.updateComponentGuide.componentId, guide.componentId);
+  const renamedDetails = await Promise.all((await allVariantItems({ bfId: furnace.bfId })).map(async row =>
+    (await success(variantQuery, { id: row.variantId })).calcVariantById));
+  const renamedComponents = renamedDetails.flatMap(row => row.componentVariants).filter(row => row.componentId === guide.componentId);
+  assert.deepEqual(renamedComponents.map(x => x.variantId).sort((a,b) => a-b), expectedIds);
+  assert.ok(renamedComponents.every(x => x.componentGuide.componentName === input.componentName));
 });
 
 test('blank names and non-UTC dates reject before writing while absent updates preserve null contract', async t => {

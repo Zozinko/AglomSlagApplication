@@ -18,43 +18,44 @@ internal static class SlagModeOutputReader
     {
         var query = db.BlastFurnaces.AsNoTracking().AsQueryable();
         if (id.HasValue) query = query.Where(x => x.BfId == id.Value);
-        var rows = await query.ToListAsync();
-        var ids = rows.Select(x => x.BfId).ToArray();
-        var variants = await VisibleVariants(db, actor).Where(x => ids.Contains(x.BfId)).ToListAsync();
-        var visibleParents = await VisibleParentIds(db, actor, variants);
-        var byFurnace = variants.ToLookup(x => x.BfId);
-        return rows.Select(row =>
-        {
-            var dto = SlagModeOutputMapper.Furnace(row);
-            dto.CalcVariants = byFurnace[row.BfId].Select(x => Reference(x, visibleParents)).ToList();
-            return dto;
-        }).ToList();
+        return await query.Select(x => new BlastFurnaceOutput { BfId = x.BfId, BfName = x.BfName }).ToListAsync();
     }
 
     public static async Task<List<ComponentGuideOutput>> Guides(SlagModeContext db, CurrentActor actor, int? id = null)
     {
         var query = VisibleGuides(db, actor);
         if (id.HasValue) query = query.Where(x => x.ComponentId == id.Value);
-        var rows = await query.ToListAsync();
-        var ids = rows.Select(x => x.ComponentId).ToArray();
-        var components = await db.ComponentVariants.AsNoTracking()
-            .Where(x => ids.Contains(x.ComponentId) && (actor.Admin || x.CalcVariant.UserId == actor.UserId))
-            .Include(x => x.CalcVariant).ToListAsync();
-        var visibleParents = await VisibleParentIds(db, actor, components.Select(x => x.CalcVariant));
-        var byGuide = components.ToLookup(x => x.ComponentId);
-        return rows.Select(row =>
-        {
-            var dto = SlagModeOutputMapper.Guide(row);
-            dto.ComponentVariants = byGuide[row.ComponentId].Select(component =>
-                Component(component, component.CalcVariant, row, visibleParents)).ToList();
-            return dto;
-        }).ToList();
+        return (await query.ToListAsync()).Select(SlagModeOutputMapper.Guide).ToList();
     }
 
-    public static async Task<List<CalcVariantOutput>> Variants(SlagModeContext db, CurrentActor actor, int? id = null)
+    public static async Task<CalcVariantPageOutput> VariantPage(SlagModeContext db, CurrentActor actor,
+        int page, int pageSize, bool? isImport, DateTime? dateFrom, DateTime? dateTo, int? bfId, int? userId)
     {
         var query = VisibleVariants(db, actor);
-        if (id.HasValue) query = query.Where(x => x.VariantId == id.Value);
+        if (isImport.HasValue) query = query.Where(x => x.IsImport == isImport.Value);
+        if (dateFrom.HasValue) query = query.Where(x => x.CalcDate >= dateFrom.Value);
+        if (dateTo.HasValue) query = query.Where(x => x.CalcDate < dateTo.Value);
+        if (bfId.HasValue) query = query.Where(x => x.BfId == bfId.Value);
+        if (userId.HasValue) query = query.Where(x => x.UserId == userId.Value);
+        var total = await query.CountAsync();
+        var skip = ((long)page - 1) * pageSize;
+        // A page beyond the count is empty, even when its offset exceeds Int32.
+        List<CalcVariantBriefOutput> items = skip >= total ? [] : await query.OrderByDescending(x => x.CalcDate)
+            .ThenByDescending(x => x.VariantId).Skip((int)skip).Take(pageSize)
+            .Select(x => new CalcVariantBriefOutput
+            {
+                VariantId = x.VariantId, Revision = x.Revision, UserId = x.UserId, BfId = x.BfId,
+                CalcDate = x.CalcDate, SaveTime = x.SaveTime, VariantName = x.VariantName, IsImport = x.IsImport,
+                ParentId = x.ParentId.HasValue && db.CalcVariants.Any(p => p.VariantId == x.ParentId.Value &&
+                    (actor.Admin || p.UserId == actor.UserId)) ? x.ParentId : null
+            }).ToListAsync();
+        return new CalcVariantPageOutput { Items = items, TotalCount = total, Page = page, PageSize = pageSize };
+    }
+
+    public static async Task<List<CalcVariantOutput>> Variants(SlagModeContext db, CurrentActor actor, int id)
+    {
+        var query = VisibleVariants(db, actor);
+        query = query.Where(x => x.VariantId == id);
         // Every related private entity is filtered in SQL before materialization.
         // Separate queries preserve snapshots whose guide or parent is no longer visible.
         var rows = await query.Include(x => x.BlastFurnace).Include(x => x.ComponentVariants)
@@ -81,7 +82,11 @@ internal static class SlagModeOutputReader
                 ComponentVariants = row.ComponentVariants.Select(component =>
                     Component(component, row, guides.GetValueOrDefault(component.ComponentId), visibleParents)).ToList()
             };
+            if (row.SnapshotJson != null) VariantSnapshots.ProjectLegacyColumns(row, VariantSnapshots.Read(row.SnapshotJson));
             SlagModeOutputMapper.Variant(row, dto);
+            AttachSnapshot(row, visibleParents, out var snapshot, out var snapshotJson);
+            dto.Snapshot = snapshot; dto.SnapshotJson = snapshotJson;
+            dto.Calculation = VariantPrivacy.RedactCalculation(VariantCalculations.Read(row.CalculationJson), visibleParents);
             dto.ParentId = parent?.VariantId;
             return dto;
         }).ToList();
@@ -89,16 +94,22 @@ internal static class SlagModeOutputReader
 
     private static async Task<HashSet<int>> VisibleParentIds(SlagModeContext db, CurrentActor actor, IEnumerable<CalcVariant> rows)
     {
-        var ids = rows.Where(x => x.ParentId.HasValue).Select(x => x.ParentId!.Value).Distinct().ToArray();
-        return (await VisibleVariants(db, actor).Where(x => ids.Contains(x.VariantId))
-            .Select(x => x.VariantId).ToListAsync()).ToHashSet();
+        return await VariantPrivacy.VisibleIds(db, actor, rows.SelectMany(VariantPrivacy.LinkedIds));
     }
 
     private static CalcVariantReference Reference(CalcVariant row, HashSet<int> visibleParents)
     {
+        if (row.SnapshotJson != null) VariantSnapshots.ProjectLegacyColumns(row, VariantSnapshots.Read(row.SnapshotJson));
         var dto = SlagModeOutputMapper.VariantReference(row);
         if (dto.ParentId.HasValue && !visibleParents.Contains(dto.ParentId.Value)) dto.ParentId = null;
         return dto;
+    }
+
+    private static void AttachSnapshot(CalcVariant row, HashSet<int> visibleIds,
+        out SlagModeSolver.DTOs.Periods.ScenarioSnapshotV1? snapshot, out string? json)
+    {
+        json = VariantPrivacy.RedactSnapshot(row.SnapshotJson, visibleIds);
+        snapshot = json is null ? null : VariantSnapshots.Read(json);
     }
 
     private static ComponentVariantOutput Component(ComponentVariant row, CalcVariant variant, ComponentGuide? guide,

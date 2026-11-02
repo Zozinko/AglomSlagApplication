@@ -19,8 +19,34 @@ export async function graphql(query, variables = {}, accessToken = process.env.A
   return { status: response.status, body: await response.json() };
 }
 
+// Explicit compatibility helper for pre-version CRUD regression cases only.
+// graphql() itself stays raw: version/concurrency tests always use fixed tokens.
+export async function graphqlWithCurrentVersion(query, variables = {}, accessToken = process.env.API_TEST_ACCESS_TOKEN) {
+  const call = query.match(/\b(updateCalcVariant|deleteCalcVariant)\s*\(([^)]*)\)/);
+  if (!call) return graphql(query, variables, accessToken);
+  const idArg = call[2].match(/variantId\s*:\s*(\$[A-Za-z_][A-Za-z_0-9]*|-?\d+)/)?.[1];
+  assert.ok(idArg, 'CRUD regression helper needs an explicit variantId argument');
+  const id = idArg.startsWith('$') ? variables[idArg.slice(1)] : Number(idArg);
+  const supplied = call[2].match(/expectedVersion\s*:\s*(\$[A-Za-z_][A-Za-z_0-9]*|-?\d+|null)/)?.[1];
+  if (supplied && supplied !== '$expectedVersion') return graphql(query, variables, accessToken);
+  const next = { ...variables };
+  if (!Object.hasOwn(next, 'expectedVersion')) {
+    const current = await graphql('query($id:Int!){calcVariantById(variantId:$id){revision}}', { id }, accessToken);
+    assert.equal(current.body.errors, undefined, JSON.stringify(current.body.errors));
+    // Missing/private rows must retain null/false semantics independently of token.
+    next.expectedVersion = current.body.data.calcVariantById?.revision ?? null;
+  }
+  if (!/expectedVersion\s*:/.test(call[2])) {
+    query = query.replace(call[0], call[0].replace(/\)$/, ',expectedVersion:$expectedVersion)'));
+    const declaration = query.match(/^(\s*mutation(?:\s+[A-Za-z_][A-Za-z_0-9]*)?)\s*(\([^)]*\))?/);
+    assert.ok(declaration, 'CRUD helper supports mutation documents');
+    query = query.replace(declaration[0], declaration[1] + (declaration[2] ? declaration[2].slice(0, -1) + ',$expectedVersion:Int)' : '($expectedVersion:Int)'));
+  }
+  return graphql(query, next, accessToken);
+}
+
 export async function operation(name, variables = example(name)) {
-  const response = await graphql(document(name), variables);
+  const response = await (name === 'UpdateCalcVariant' || name === 'DeleteCalcVariant' ? graphqlWithCurrentVersion : graphql)(document(name), variables);
   assert.equal(response.status, 200, `${name}: ${JSON.stringify(response.body)}`);
   assert.equal(response.body.errors, undefined, `${name}: ${JSON.stringify(response.body.errors)}`);
   assert.ok(response.body.data, `${name}: no data`);
@@ -77,4 +103,24 @@ export function fixture(t) {
       return addCalcVariant;
     },
   };
+}
+
+// Regression helper explicitly walks bounded pages; production API has no unlimited path.
+export async function allVariantItems(filters = {}, token = process.env.API_TEST_ACCESS_TOKEN,
+  fields = 'variantId revision userId bfId calcDate saveTime variantName isImport parentId') {
+  const items = [];
+  for (let page = 1; page <= 1000; page++) {
+    const result = await graphql(`query($page:Int!,$bfId:Int,$userId:Int,$isImport:Boolean,$dateFrom:DateTime,$dateTo:DateTime){
+      calcVariants(page:$page,pageSize:100,bfId:$bfId,userId:$userId,isImport:$isImport,dateFrom:$dateFrom,dateTo:$dateTo){
+        items{${fields}} totalCount page pageSize}}`, { ...filters, page }, token);
+    assert.equal(result.body.errors, undefined, JSON.stringify(result.body.errors));
+    const batch = result.body.data.calcVariants;
+    assert.equal(batch.page, page); assert.equal(batch.pageSize, 100);
+    items.push(...batch.items);
+    if (items.length >= batch.totalCount) {
+      assert.equal(items.length, batch.totalCount); return items;
+    }
+    assert.equal(batch.items.length, 100, 'intermediate pages are full');
+  }
+  assert.fail('regression fixtures unexpectedly exceed 100000 variants');
 }

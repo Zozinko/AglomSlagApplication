@@ -1,0 +1,201 @@
+{
+  "input": {
+    "bfId": 0,
+    "calcDate": "2026-01-02T03:04:05Z",
+    "variantName": "docs-full-period",
+    "isImport": false,
+    "snapshot": {
+      "schemaVersion": 1,
+      "periodKind": "BASE",
+      "oreAmountMode": "KG_PER_T_HM",
+      "baseline": {
+        "name": "Precision baseline",
+        "productivityTDay": 1234.567890123456,
+        "slagRateKgPerTHm": null,
+        "dustKgPerTHm": 0,
+        "hotMetalTemperatureC": 1450.123456789012,
+        "blast": {
+          "flowM3Min": null,
+          "pressureAti": null,
+          "temperatureC": 1200,
+          "humidityGm3": null,
+          "oxygenPct": 21,
+          "naturalGasM3PerTHm": 0
+        },
+        "topGas": {
+          "co": null,
+          "co2": 0,
+          "h2": null
+        },
+        "hotMetal": {
+          "si": 0.512345678901234,
+          "s": null,
+          "mn": 0.2,
+          "c": 4.7,
+          "p": null,
+          "ti": 0,
+          "cr": 0
+        },
+        "slag": {
+          "caO": null,
+          "siO2": null,
+          "al2O3": null,
+          "mgO": null,
+          "s": null,
+          "tiO2": 0,
+          "mnO": null,
+          "feO": null
+        },
+        "coke": {
+          "rateKgPerTHm": null,
+          "ashPct": 12.71234567890123,
+          "sulfurPct": 0,
+          "volatilesPct": null,
+          "durabilityM25": null,
+          "abrasionM10": null,
+          "hotStrength": null,
+          "reactivity": null,
+          "fractionOver80": null,
+          "ashComposition": {
+            "fe": null,
+            "feO": 7.1234567890123,
+            "fe2O3": null,
+            "siO2": 5.8,
+            "al2O3": 1.7,
+            "caO": 7.8,
+            "mgO": 1.6,
+            "mnO": 0.19,
+            "tiO2": 0.24,
+            "p": null,
+            "s": 0,
+            "zn": null,
+            "lossOnIgnition": 0,
+            "h2O": null,
+            "cr": 0
+          }
+        },
+        "ironOreMaterials": [
+          {
+            "rowId": "ore:one",
+            "componentGuideId": null,
+            "name": "ore:one",
+            "amount": 1000.123456789012,
+            "moisturePct": null,
+            "reducibility": 0,
+            "composition": {
+              "fe": 57.1234567890123,
+              "feO": 7.1234567890123,
+              "fe2O3": null,
+              "siO2": 5.8,
+              "al2O3": 1.7,
+              "caO": 8.72,
+              "mgO": 1.6,
+              "mnO": 0.19,
+              "tiO2": 0.24,
+              "p": null,
+              "s": 0,
+              "zn": null,
+              "lossOnIgnition": 0,
+              "h2O": null,
+              "cr": 0
+            }
+          },
+          {
+            "rowId": "ore:two",
+            "componentGuideId": null,
+            "name": "ore:two",
+            "amount": 500.9876543210987,
+            "moisturePct": null,
+            "reducibility": 0,
+            "composition": {
+              "fe": 57.1234567890123,
+              "feO": 7.1234567890123,
+              "fe2O3": null,
+              "siO2": 5.8,
+              "al2O3": 1.7,
+              "caO": 8.72,
+              "mgO": 1.6,
+              "mnO": 0.19,
+              "tiO2": 0.24,
+              "p": null,
+              "s": 0,
+              "zn": null,
+              "lossOnIgnition": 0,
+              "h2O": null,
+              "cr": 0
+            }
+          }
+        ],
+        "fluxes": [
+          {
+            "rowId": "flux:lime",
+            "componentGuideId": null,
+            "name": "flux:lime",
+            "amount": 25.12345678901234,
+            "moisturePct": null,
+            "reducibility": 0,
+            "composition": {
+              "fe": 57.1234567890123,
+              "feO": 7.1234567890123,
+              "fe2O3": null,
+              "siO2": 5.8,
+              "al2O3": 1.7,
+              "caO": 8.72,
+              "mgO": 1.6,
+              "mnO": 0.19,
+              "tiO2": 0.24,
+              "p": null,
+              "s": 0,
+              "zn": null,
+              "lossOnIgnition": 0,
+              "h2O": null,
+              "cr": 0
+            }
+          }
+        ]
+      },
+      "projectInputs": null,
+      "coefficients": {
+        "version": "ref02-test",
+        "coke": [
+          {
+            "key": "NaturalGasReplacement",
+            "value": -0.1234567890123456
+          }
+        ],
+        "productivity": [
+          {
+            "key": "HotBlast",
+            "value": 0
+          }
+        ]
+      },
+      "limits": {
+        "minViscosity1450": null,
+        "normalViscosity1450": 4,
+        "maxViscosity1450": 8,
+        "maxGradient7To25": null,
+        "maxGradient1400To1500": null,
+        "dustFeOPct": null
+      },
+      "source": {
+        "kind": "manual",
+        "fileName": null,
+        "fileSha256": null,
+        "description": "test",
+        "sourceVariantId": null,
+        "comparisonBaseVariantId": null
+      },
+      "values": [
+        {
+          "path": "baseline.coke.ashPct",
+          "origin": "USER_INPUT",
+          "value": 12.71234567890123,
+          "reason": null
+        }
+      ],
+      "userComment": "double precision, null and zero"
+    }
+  },
+  "components": []
+}

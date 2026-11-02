@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DBStructure.DbContexts
 {
-    public class SlagModeContext : DbContext
+    public partial class SlagModeContext : DbContext
     {
         public SlagModeContext(DbContextOptions<SlagModeContext> options) : base(options) { }
 
@@ -14,6 +14,7 @@ namespace DBStructure.DbContexts
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            ConfigureVariantHistory(modelBuilder);
             #region Keys
             modelBuilder.Entity<BlastFurnace>().HasKey(bf => bf.BfId);
             modelBuilder.Entity<CalcVariant>().HasKey(cv => cv.VariantId);
@@ -24,8 +25,9 @@ namespace DBStructure.DbContexts
             modelBuilder.Entity<CalcVariant>().Property(v => v.SaveTime).HasColumnType("timestamp with time zone");
             modelBuilder.Entity<CalcVariant>().HasIndex(v => v.UserId);
             modelBuilder.Entity<ComponentGuide>().HasIndex(v => v.UserId);
-            // Historical variants preserve the former zero-sulfur assumption; this is not a measured value.
-            modelBuilder.Entity<CalcVariant>().Property(v => v.SlagSContent).HasDefaultValue(0f);
+            modelBuilder.Entity<CalcVariant>().Property(v => v.SnapshotJson).HasColumnType("jsonb");
+            ConfigureImports(modelBuilder);
+            // Legacy rows retain their stored sulfur; new full snapshots preserve missing sulfur as null.
 
             #region Relations
             // 1. CalcVariant -> BlastFurnace (RESTRICT)

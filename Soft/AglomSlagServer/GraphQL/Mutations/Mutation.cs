@@ -1,3 +1,4 @@
+using SlagModeSolver.DTOs.Periods;
 using AglomSlagServer.Types;
 using AglomSlagServer.Types.Inputs;
 using AglomGraphQL.Api.Services;
@@ -56,12 +57,18 @@ public class Mutation(SlagModeCalculationService slagCalcService, AglomCalculati
 
     // ========== CALC VARIANT MUTATIONS ==========
     
-    public async Task<CalcVariantOutput> AddCalcVariant(CalcVariantInput input, List<ComponentVariantInput> components) =>
+    public async Task<CalcVariantOutput> AddCalcVariant(CalcVariantInput input, List<ComponentVariantInput>? components = null) =>
         await slagModeService.AddCalcVariantAsync(input, components);
 
-    public async Task<CalcVariantOutput?> UpdateCalcVariant(int variantId, CalcVariantInput input, List<ComponentVariantInput> components) =>
-        await slagModeService.UpdateCalcVariantAsync(variantId, input, components);
+    public async Task<CalcVariantOutput?> UpdateCalcVariant(int variantId, CalcVariantInput input, List<ComponentVariantInput>? components = null, int? expectedVersion = null) =>
+        await slagModeService.UpdateCalcVariantAsync(variantId, input, components, expectedVersion);
 
-    public async Task<bool> DeleteCalcVariant(int variantId) =>
-        await slagModeService.DeleteCalcVariantAsync(variantId);
+    public Task<CalcVariantOutput> CreateProjectVariant(int sourceVariantId, string name) =>
+        slagModeService.CreateProjectVariantAsync(sourceVariantId, name);
+
+    public async Task<bool> DeleteCalcVariant(int variantId, int? expectedVersion = null) =>
+        await slagModeService.DeleteCalcVariantAsync(variantId, expectedVersion);
+    public ReferenceCalculationResultV1 CalculatePeriodPair(ScenarioSnapshotV1 input,
+        [Service] ReferencePeriodCalculationService calculator) => calculator.Calculate(input);
+
 }

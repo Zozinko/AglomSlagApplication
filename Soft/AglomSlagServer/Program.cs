@@ -1,3 +1,5 @@
+using AglomSlagServer.Import;
+using AglomSlagServer;
 using AglomCalculator.Services;
 using AglomGraphQL.Api.Services;
 using AglomSlagServer.Errors;
@@ -12,15 +14,18 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using HotChocolate.Execution;
+using AglomSlagServer.Scenarios;
 
 var builder = WebApplication.CreateBuilder(args);
 
 string slagConnection;
 string authConnection;
 AuthOptions authOptions;
+string[] browserOrigins;
 try
 {
     LocalEnvironment.Load(builder, args);
+    browserOrigins = BrowserConfiguration.Origins(builder.Configuration);
     slagConnection = DatabaseConfiguration.Connection(builder.Configuration, "SlagModeContext", "CONNECTION_SLAG", "SlagMode");
     authConnection = DatabaseConfiguration.Connection(builder.Configuration, "AuthContext", "CONNECTION_AUTH", "Auth");
     authOptions = EF.IsDesignTime ? new AuthOptions("design", "design", new string('x', 32), 300, 5, 7) : AuthOptions.Load(builder.Configuration);
@@ -60,6 +65,7 @@ builder.Services.AddScoped<AglomCalculationService>();
 builder.Services.AddScoped<AglomCalculatorService>();
 builder.Services.AddScoped<SlagModeQueryService>();
 builder.Services.AddScoped<SlagModeCalculationService>();
+builder.Services.AddScoped<ReferencePeriodCalculationService>();
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -74,6 +80,8 @@ builder.Services.AddScoped<CredentialService>();
 builder.Services.AddScoped<PasswordChangeService>();
 builder.Services.AddScoped<RefreshSessionService>();
 builder.Services.AddScoped<CurrentActor>();
+builder.Services.AddImportServices();
+builder.Services.AddScenarioImportServices();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -88,6 +96,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
+builder.Services.AddCors(options => options.AddPolicy(BrowserConfiguration.Policy, policy =>
+{
+    if (browserOrigins.Length > 0) policy.WithOrigins(browserOrigins);
+    policy.WithMethods("GET", "POST", "OPTIONS").WithHeaders("Content-Type", "Authorization");
+}));
 
 builder.Services.AddSingleton<PublicErrorFilter>();
 
@@ -98,6 +111,7 @@ builder.Services.AddGraphQLServer()
         return ValueTask.CompletedTask;
     })
     .AddAuthorization()
+    .AddPeriodTypes()
     .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = builder.Environment.IsDevelopment())
     .AddErrorFilter<PublicErrorFilter>(services => services.GetRootServiceProvider().GetRequiredService<PublicErrorFilter>())
     .AddQueryType<Query>()
@@ -150,9 +164,13 @@ app.Use(async (context, next) =>
     context.Response.Headers.CacheControl = "no-store";
     await next();
 });
+app.UseCors(BrowserConfiguration.Policy);
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/", () => Results.Redirect("/graphql"));
+app.MapImportEndpoints();
+app.MapScenarioImportEndpoints();
 app.MapGraphQL().WithOptions(o => o.Tool.Enable = true);
 app.Lifetime.ApplicationStarted.Register(() =>
 {

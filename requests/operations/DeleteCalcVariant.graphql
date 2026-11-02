@@ -1,3 +1,3 @@
-mutation DeleteCalcVariant($variantId: Int!) {
-  deleteCalcVariant(variantId: $variantId)
+mutation DeleteCalcVariant($variantId: Int!, $expectedVersion: Int) {
+  deleteCalcVariant(variantId: $variantId, expectedVersion: $expectedVersion)
 }

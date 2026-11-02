@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><UseAppHost>false</UseAppHost><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Soft/SlagModeSolver/SlagModeSolver.csproj" />
+    <ProjectReference Include="../../Soft/ReportImport/ReportImport.csproj" />
+    <None Include="../fixtures/ref05/reference-golden.json" Link="fixtures/reference-golden.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/ref03/monthly-control.xlsx" Link="fixtures/monthly-control.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
-  operation, example, document, graphql, fixture, componentInput, expectErrors,
+  allVariantItems, operation, example, document, graphqlWithCurrentVersion as graphql, fixture, componentInput, expectErrors,
 } from './helpers.mjs';
 
 function assertFields(actual, expected) {
@@ -75,10 +75,14 @@ test('calc variant CRUD round-trips every scalar and component, relationships an
   const read = await readVariant(created.variantId);
   assertVariant(read, input, [component]);
   assert.deepEqual(read.blastFurnace, created.blastFurnace);
-  const listed = (await operation('CalcVariants')).calcVariants.find(v => v.variantId === created.variantId);
+  const listed = (await allVariantItems({ bfId: furnace.bfId })).find(v => v.variantId === created.variantId);
   assert.ok(listed);
-  assertVariant(listed, input, [component]);
-  assert.deepEqual(listed.blastFurnace, created.blastFurnace);
+  assert.equal(listed.bfId, created.bfId);
+  assert.equal(listed.variantName, created.variantName);
+  // Full payload remains available after selecting a brief list item.
+  const listedDetails = await readVariant(listed.variantId);
+  assertVariant(listedDetails, input, [component]);
+  assert.deepEqual(listedDetails.blastFurnace, created.blastFurnace);
 
   // Updating the guide must not mutate the saved component snapshot.
   const guideInput = { ...example('UpdateComponentGuide').input,
@@ -119,7 +123,7 @@ test('calc variant CRUD round-trips every scalar and component, relationships an
   });
   assert.equal((await operation('DeleteCalcVariant', { variantId: created.variantId })).deleteCalcVariant, true);
   assert.equal(await readVariant(created.variantId), null);
-  assert.ok(!(await operation('CalcVariants')).calcVariants.some(v => v.variantId === created.variantId));
+  assert.ok(!(await allVariantItems()).some(v => v.variantId === created.variantId));
   assert.equal((await operation('UpdateCalcVariant', {
     variantId: created.variantId, input: updatedInput, components: [],
   })).updateCalcVariant, null);
@@ -152,7 +156,7 @@ test('invalid furnace, component FK and duplicate components reject atomically o
       const input = changedInput(invalid.bfId);
       const add = await graphql(document('AddCalcVariant'), { input, components: invalid.components });
       // Cleanup even an unexpected partial insert before failing the assertion.
-      const unexpected = (await operation('CalcVariants')).calcVariants.filter(v => v.variantName === input.variantName);
+      const unexpected = (await allVariantItems()).filter(v => v.variantName === input.variantName);
       for (const variant of unexpected) await operation('DeleteCalcVariant', { variantId: variant.variantId });
       expectErrors(add, { field: 'addCalcVariant', code: invalid.name === 'duplicate component' ? 'VALIDATION_FAILED' : invalid.name === 'missing component FK' ? 'FORBIDDEN' : 'REFERENCE_NOT_FOUND' });
       assert.equal(unexpected.length, 0, 'Failed add must not persist a variant or its children');
