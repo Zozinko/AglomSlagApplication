@@ -2,7 +2,7 @@
 
 public class AglomComponentResult
 {
-    public string ComponentName { get; set; }
+    public string ComponentName { get; set; } = string.Empty;
     public double ReportComponentOfCharge { get; set; }
     public double ReportFe { get; set; }
     public double ReportS { get; set; }

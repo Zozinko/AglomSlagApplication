@@ -2,7 +2,7 @@
 
 public class ChargeComponentInput
 {
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
     public double Weight { get; set; }
     public double Wet { get; set; }
     public double PMPP { get; set; }

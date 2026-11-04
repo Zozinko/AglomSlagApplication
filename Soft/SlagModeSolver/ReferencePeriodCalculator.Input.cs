@@ -74,8 +74,9 @@ public static partial class ReferencePeriodCalculator
             };
             if (b.ProductivityTDay <= 0 || b.Coke.RateKgPerTHm <= 0)
                 throw Invalid("Базе нужны положительные производительность и расход кокса.");
-            if (b.IronOreMaterials.Count == 0 || b.IronOreMaterials.Sum(m => m.Amount) <= 0)
-                throw Invalid("baseline.ironOreMaterials: суммарный расход должен быть положительным.");
+            var baseOreTotal = b.IronOreMaterials.Sum(m => m.Amount);
+            if (!double.IsFinite(baseOreTotal) || baseOreTotal <= 0)
+                throw Invalid("baseline.ironOreMaterials: суммарный расход должен быть конечным и положительным.");
             if (x.SlagRateKgPerTHm is null)
                 Rule("baseline.slagRateKgPerTHm", "REFERENCE_UNUSED_FIELD_ZERO", "Фактический выход не входит в формулы этого Core; внутренний ноль только сохраняет начальное состояние проекта, измерение не придумано.");
             Core.PeriodData? p = null;

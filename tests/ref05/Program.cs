@@ -63,6 +63,26 @@ foreach(var c in cases){
     }catch(Exception ex){Check(false,name+": "+ex.GetType().Name+" "+ex.Message);Console.WriteLine("FAIL golden "+name+": "+ex.Message);}
 }
 var unchanged=Snapshot(cases[0]);var changed=Snapshot(cases[1]);
+foreach(var kind in new[]{PeriodKind.Base,PeriodKind.Project}){
+    var overflow=Copy(unchanged);
+    if(kind==PeriodKind.Base){overflow.PeriodKind=kind;overflow.OreAmountMode=OreAmountMode.KgPerTHm;overflow.ProjectInputs=null;}
+    var active=overflow.Baseline.IronOreMaterials.Where(x=>x.Amount>0).Take(2).ToArray();
+    Check(active.Length==2,"overflow fixture needs two fully specified active materials");
+    foreach(var row in active)row.Amount=double.MaxValue;
+    Reject(()=>ReferencePeriodCalculator.Calculate(overflow),"VALIDATION_FAILED","baseline.ironOreMaterials");
+    var lowTemperature=Copy(unchanged);
+    lowTemperature.Baseline.HotMetalTemperatureC=1300;
+    if(kind==PeriodKind.Base){lowTemperature.PeriodKind=kind;lowTemperature.OreAmountMode=OreAmountMode.KgPerTHm;lowTemperature.ProjectInputs=null;}
+    else lowTemperature.ProjectInputs!.HotMetalTemperatureC=1300;
+    var lowResult=ReferencePeriodCalculator.Calculate(lowTemperature);
+    Check(lowResult.Diagnostics.Count(x=>x.Code=="REFERENCE_PHASE_CHECK_UNAVAILABLE"&&x.Severity=="Info"&&x.Path=="slag"&&x.Message=="В принятом эталоне нет отдельной проверки liquidus/solidus. T25 — условный показатель вязкости; новый фазовый запрет не применяется.")==1,kind+" exact reference phase limitation");
+    Check(lowResult.Base.FinalSlag.SlagTemperature<lowResult.Base.FinalSlag.TempAt25Poise,kind+" base T25 is not a phase refusal");
+    if(lowResult.Project is not null)Check(lowResult.Project.FinalSlag.SlagTemperature<lowResult.Project.FinalSlag.TempAt25Poise,"project T25 is not a phase refusal");
+}
+var legalZero=Copy(unchanged);
+var zeroRow=Copy(legalZero.Baseline.IronOreMaterials.First(x=>x.Amount>0));zeroRow.RowId="bug08-legal-zero";zeroRow.Amount=0;
+legalZero.Baseline.IronOreMaterials.Add(zeroRow);
+Check(ReferencePeriodCalculator.Calculate(legalZero).Base is not null,"individual zero baseline ore remains legal with a positive finite total");
 var baseResult=ReferencePeriodCalculator.Calculate(unchanged);
 Check(baseResult.Deltas.All(x=>Math.Abs(x.Delta)<1e-9),"unchanged project zero deltas across like units");
 var tiOnly=Copy(unchanged);tiOnly.ProjectInputs!.HotMetal.Ti+=0.5;
