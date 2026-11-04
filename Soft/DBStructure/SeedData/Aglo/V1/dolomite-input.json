@@ -1,0 +1,55 @@
+{
+  "CompositionOfCokeAsh": {
+    "Fe": 5,
+    "CaO": 7.8,
+    "SiO2": 48.1,
+    "Al2O3": 24.6,
+    "MgO": 2,
+    "P": 0.1
+  },
+  "CompositionOfCoke": {
+    "Consumption": 50,
+    "PercentAsh": 12.7,
+    "PercentSulfur": 0.428,
+    "PercentVolatiles": 1
+  },
+  "FluxAdditions": {
+    "Limestone": {
+      "CaO": 54,
+      "SiO2": 1,
+      "Al2O3": 0.5,
+      "MgO": 1
+    },
+    "Dolomite": {
+      "CaO": 30,
+      "SiO2": 1,
+      "Al2O3": 0.5,
+      "MgO": 20
+    }
+  },
+  "ChargeComponents": [
+    {
+      "Name": "example-ore",
+      "Weight": 100,
+      "Wet": 8,
+      "PMPP": 2,
+      "Fe": 58.5,
+      "FeO": 10,
+      "CaO": 8.72,
+      "SiO2": 5.88,
+      "MgO": 1.63,
+      "Al2O3": 1.75,
+      "TiO2": 0.24,
+      "S": 0.028,
+      "P": 0.05,
+      "Cr": 0,
+      "Zn": 0,
+      "MnO": 0.19
+    }
+  ],
+  "AglomParameters": {
+    "Basicity": 2,
+    "FeOinAgl": 10,
+    "FluxType": 1
+  }
+}

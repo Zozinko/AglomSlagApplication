@@ -74,6 +74,7 @@ builder.Services.AddScoped<AglomCalculationService>();
 builder.Services.AddSingleton<AglomReceiptService>();
 builder.Services.AddScoped<AglomSnapshotService>();
 builder.Services.AddScoped<AglomVersionService>();
+builder.Services.AddScoped<AglomMaterialService>();
 builder.Services.AddScoped<AglomCalculatorService>();
 builder.Services.AddScoped<SlagModeQueryService>();
 builder.Services.AddScoped<SlagModeCalculationService>();

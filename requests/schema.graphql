@@ -28,6 +28,11 @@ type Query {
 }
 
 type Mutation {
+  saveAglomMaterial(
+    input: CalculateAglomInput!
+    calculationReceipt: String!
+    name: String
+  ): ComponentGuide! @cost(weight: "10")
   saveAglomCalculation(
     name: String!
     input: CalculateAglomInput!

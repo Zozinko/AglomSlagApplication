@@ -11,7 +11,7 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('Hello', 'BlastFurnaces', 'ComponentGuides', 'CalcVariants', 'CalcVariantById', 'VariantHistory',
         'AglomCalculations', 'AglomCalculationById', 'AglomCalculationHistory',
-        'SaveAglomCalculation', 'RenameAglomCalculation', 'DeleteAglomCalculation',
+        'SaveAglomMaterial', 'SaveAglomCalculation', 'RenameAglomCalculation', 'DeleteAglomCalculation',
         'CalculateAglom', 'CalculateSlagMode', 'CalculatePeriodPair', 'ReferenceDefaultSettings', 'AddBlastFurnace', 'UpdateBlastFurnace',
         'DeleteBlastFurnace', 'AddComponentGuide', 'UpdateComponentGuide', 'DeleteComponentGuide',
         'AddCalcVariant', 'UpdateCalcVariant', 'DeleteCalcVariant', 'CreateProjectVariant', 'Login', 'Logout', 'ChangePassword')]

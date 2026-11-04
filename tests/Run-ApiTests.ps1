@@ -80,6 +80,7 @@ try {
     Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/imp01/ImportChecks.csproj','--configuration','Release','--artifacts-path','/tmp/import-guard-checks')
     Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/ref08/VersionChecks.csproj','--configuration','Release','--artifacts-path','/tmp/version-history-checks')
     Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/aglo01/StorageChecks.csproj','--configuration','Release','--artifacts-path','/tmp/aglo-storage-checks')
+    Invoke-TestCompose -ComposeArguments @('run','--rm','--no-deps','--volume', "${repositoryRoot}:/repo:ro",'--workdir','/repo','--entrypoint','dotnet','migrator','run','--project','tests/aglo04/MaterialChecks.csproj','--configuration','Release','--artifacts-path','/tmp/aglom-material-checks')
     $schemaResponse = Invoke-WebRequest -Uri ($env:GRAPHQL_TEST_URL + '?sdl') -UseBasicParsing -TimeoutSec 30
     $schemaText = if ($schemaResponse.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($schemaResponse.Content) } else { [string]$schemaResponse.Content }
     if ($schemaText -notmatch '^schema\s*\{') { throw 'SDL download failed.' }

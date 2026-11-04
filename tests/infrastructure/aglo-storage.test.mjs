@@ -12,7 +12,7 @@ const direct = (...args) => execFileSync('docker', args, { encoding: 'utf8', tim
 const password = process.env.API_TEST_DB_PASSWORD;
 assert.ok(password);
 
-test('AGLO-01: ordinary migrator adds Aglo to a populated cluster and snapshots survive PostgreSQL restart', async () => {
+test('AGLO-01/05: ordinary migrator adds Aglo to a populated cluster and snapshots survive PostgreSQL restart', async () => {
   // The runner's primary PostgreSQL uses tmpfs: restarting it would destroy the suite.
   // Give this independent container its own disposable volume and no published port.
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
@@ -27,7 +27,13 @@ test('AGLO-01: ordinary migrator adds Aglo to a populated cluster and snapshots 
     { input: query, encoding: 'utf8', timeout: 30_000, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
   const ready = async () => {
     for (let i = 0; i < 100; i++) {
-      try { if (sql('SELECT 1') === '1') return; } catch { }
+      try {
+        // initdb's temporary server accepts socket connections only. Wait for the
+        // final TCP listener before using the socket for the actual SQL checks.
+        execFileSync('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-q'],
+          { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] });
+        if (sql('SELECT 1') === '1') return;
+      } catch { }
       await delay(200);
     }
     assert.fail('Independent storage PostgreSQL did not become ready');
@@ -50,7 +56,10 @@ test('AGLO-01: ordinary migrator adds Aglo to a populated cluster and snapshots 
     assert.equal(sql(`SELECT count(*) FROM pg_database WHERE datname='${database}'`), '0');
     migrate();
     for (const db of ['SlagMode', 'Auth']) assert.equal(sql('SELECT value FROM upgrade_marker', db), 'preserve-me');
-    assert.equal(sql('SELECT count(*) FROM "__EFMigrationsHistory"', database), '1');
+    assert.equal(sql('SELECT count(*) FROM "__EFMigrationsHistory"', database), '2');
+    assert.equal(sql('SELECT count(*) FROM "AglomCalculations"', database), '2');
+    assert.equal(sql('SELECT string_agg("Id"::text || \':\' || "UserId"::text, \',\' ORDER BY "Id" DESC) FROM "AglomCalculations"', database), '-1:-1,-2:-2');
+    sql(`UPDATE "AglomCalculations" SET "Name"='renamed demo survives migrator' WHERE "Id"=-1`, database);
     const root = Number(sql(`INSERT INTO "AglomCalculations" ("UserId","Name","InputJson","ResultJson")
       VALUES (-1,'restart root','{"precise":0.12345678901234567890123456789}','{"Total":9007199254740993}') RETURNING "Id"`, database).split('\n')[0]);
     assert.ok(Number.isInteger(root) && root > 0);

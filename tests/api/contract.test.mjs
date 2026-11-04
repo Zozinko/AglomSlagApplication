@@ -14,7 +14,7 @@ const EXPECTED_ROOT_FIELDS = {
     'deleteBlastFurnace', 'addComponentGuide', 'updateComponentGuide',
     'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant',
     'login', 'logout', 'changePassword', 'calculatePeriodPair',
-    'saveAglomCalculation', 'renameAglomCalculation', 'deleteAglomCalculation',
+    'saveAglomMaterial', 'saveAglomCalculation', 'renameAglomCalculation', 'deleteAglomCalculation',
   ],
 };
 

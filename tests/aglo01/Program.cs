@@ -1,6 +1,8 @@
 using DBStructure.DbContexts;
 using DBStructure.Entities.Aglo;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 // Isolated databases on the runner's PostgreSQL only. Never modify application data.
@@ -30,8 +32,25 @@ try
         await using (var context = Context(database))
         {
             Check(!context.Database.HasPendingModelChanges(), "Aglo migration snapshot differs from its EF model");
-            await context.Database.MigrateAsync(); // Also creates the absent clean database.
-            Check((await context.Database.GetAppliedMigrationsAsync()).SequenceEqual(["20261104120000_InitialAglo"]), "Unexpected Aglo migrations");
+            if (database == databases[1])
+            {
+                await context.GetService<IMigrator>().MigrateAsync("20261104120000_InitialAglo");
+                Check(!await context.AglomCalculations.AnyAsync(), "InitialAglo unexpectedly contains demo data");
+                var previousRoot = Row("before seed root");
+                context.Add(previousRoot); await context.SaveChangesAsync();
+                context.Add(Row("before seed child", previousRoot.Id)); await context.SaveChangesAsync();
+                var previous = await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c");
+                await context.Database.MigrateAsync();
+                Check(previous == await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c WHERE \"Id\">0"), "Seed upgrade changed existing user tree");
+                // Existing user tree has served its upgrade check; preserve it for repeat checks below.
+            }
+            else await context.Database.MigrateAsync(); // Also creates the absent clean database.
+            Check((await context.Database.GetAppliedMigrationsAsync()).SequenceEqual(["20261104120000_InitialAglo", "20261104130000_SeedAgloDemoCalculations"]), "Unexpected Aglo migrations");
+            var demos = await context.AglomCalculations.Where(x => x.Id < 0).OrderByDescending(x => x.Id).ToListAsync();
+            Check(demos.Count == 2 && demos[0].UserId == -1 && demos[1].UserId == -2 && demos.All(x => x.ParentId is null), "Demo roots/owners differ");
+            Check(demos.All(x => x.CreatedAt == new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)), "Demo UTC date differs");
+            demos[0].Name = "renamed demo before repeated migration";
+            await context.SaveChangesAsync();
         }
 
         int a, b, c, d;
@@ -80,7 +99,7 @@ try
         var before = await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c");
         await using (var context = Context(database)) await context.Database.MigrateAsync();
         Check(before == await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c"), "Repeat migration changed snapshots");
-        Check(await Scalar(database, "SELECT count(*)::text FROM \"AglomCalculations\"") == "4", "Rejected writes left partial rows");
+        Check(await Scalar(database, "SELECT count(*)::text FROM \"AglomCalculations\"") == (database == databases[1] ? "8" : "6"), "Rejected writes left partial rows");
         if (database == databases[1]) Check(await Scalar(database, "SELECT value FROM existing_data") == "preserve-me", "Existing data lost during migration");
 
         await using (var context = Context(database))
@@ -88,10 +107,10 @@ try
             context.Remove(await context.AglomCalculations.SingleAsync(x => x.Id == d)); await context.SaveChangesAsync();
             context.RemoveRange(await context.AglomCalculations.Where(x => x.Id == b || x.Id == c).ToListAsync()); await context.SaveChangesAsync();
             context.Remove(await context.AglomCalculations.SingleAsync(x => x.Id == a)); await context.SaveChangesAsync();
-            Check(await context.AglomCalculations.CountAsync() == 0, "Leaf deletion failed");
+            Check(await context.AglomCalculations.CountAsync() == (database == databases[1] ? 4 : 2), "Leaf deletion failed");
         }
     }
-    Console.WriteLine("AGLO-01 storage checks passed: clean/existing migration, model snapshot, branching, immutable metadata/snapshots, owner FK, precision, repeat migration and restricted deletion.");
+    Console.WriteLine("AGLO-01/05 storage checks passed: seed migration upgrade, fixed demo roots, demo rename preservation, clean/existing migration, model snapshot, branching, immutable metadata/snapshots, owner FK, precision, repeat migration and restricted deletion.");
 }
 finally
 {

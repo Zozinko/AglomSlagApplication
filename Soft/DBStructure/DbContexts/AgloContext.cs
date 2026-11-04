@@ -1,4 +1,5 @@
 using DBStructure.Entities.Aglo;
+using DBStructure.SeedData.Aglo;
 using Microsoft.EntityFrameworkCore;
 
 namespace DBStructure.DbContexts;
@@ -13,6 +14,7 @@ public class AgloContext(DbContextOptions<AgloContext> options) : DbContext(opti
         {
             calculation.ToTable("AglomCalculations", table =>
                 table.HasCheckConstraint("CK_AglomCalculations_NotSelfParent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));
+            calculation.HasData(AgloDemoV1.Rows());
             calculation.HasKey(x => x.Id);
             calculation.Property(x => x.Id).UseIdentityByDefaultColumn();
             calculation.Property(x => x.Name).IsRequired();

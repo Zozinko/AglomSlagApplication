@@ -17,7 +17,9 @@ dotnet ef database update \
 
 # Npgsql creates the target database if missing, including on an existing volume
 # where PostgreSQL no longer runs docker-entrypoint-initdb.d scripts.
-echo "Applying migrations for AgloContext..."
+# SeedAgloDemoCalculations inserts the fixed demo snapshots once via EF history.
+# No startup calculation or separate seed SQL is required.
+echo "Applying migrations for AgloContext (including demo snapshots)..."
 dotnet ef database update \
     --context AgloContext \
     --project DBStructure \

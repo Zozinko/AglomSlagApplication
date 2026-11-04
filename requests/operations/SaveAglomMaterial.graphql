@@ -1,0 +1,6 @@
+mutation SaveAglomMaterial($input: CalculateAglomInput!, $calculationReceipt: String!, $name: String) {
+  saveAglomMaterial(input: $input, calculationReceipt: $calculationReceipt, name: $name) {
+    componentId userId componentName
+    feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content
+  }
+}
