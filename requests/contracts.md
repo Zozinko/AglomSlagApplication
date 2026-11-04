@@ -172,8 +172,8 @@
 
 | Объект / поле | Поля и назначение |
 |---|---|
-| `userId: Int!` | возвращается в `result.id`, не проверяется по базе |
-| `createPreset: Boolean!` | обязателен, но пока игнорируется |
+| `userId: Int` | устаревшее необязательное поле, игнорируется; владельца задаёт JWT |
+| `createPreset: Boolean! = false` | устаревшее поле; `true` даёт `PRESET_NOT_SUPPORTED`, сохранять отдельной командой |
 | `compositionOfCokeAsh: CompositionOfCokeAshInput!` | `fe`, `caO`, `siO2`, `al2O3`, `mgO`, `p` — состав золы |
 | `compositionOfCoke: CompositionOfCokeInput!` | `consumption`, `percentAsh`, `percentSulfur`, `percentVolatiles` — расход и показатели коксика |
 | `fluxAdditions: FluxAdditionsInput!` | обязательные `limestone` и `dolomite` типа `FluxCompositionInput!`; у каждого `caO`, `siO2`, `al2O3`, `mgO` |
@@ -186,7 +186,7 @@
 
 ### AglomCalculationResult и AglomComponentResult
 
-Результат: `id: Int!`, `message: String!`, `components: [AglomComponentResult!]!`. `id` — эхо `userId`, не ID расчёта. Сообщение успешного адаптера: «Расчёт выполнен». Каждая отчётная строка содержит:
+Результат: `message: String!`, `components: [AglomComponentResult!]!`, `calculationReceipt: String!` и полные верхнеуровневые итоги DLL. У несохранённого результата нет `id`; настоящий ID возвращает `saveAglomCalculation`. Сообщение успешного адаптера: «Расчёт выполнен». Каждая отчётная строка содержит:
 
 | Поля | Назначение |
 |---|---|
@@ -198,6 +198,16 @@
 | `reportOxideSum` | отчётная сумма оксидов |
 
 Все `report*` — `Float!`. Адаптер только копирует результаты DLL; не следует трактовать каждую промежуточную строку как нормированный процент конечного продукта. В проверенном примере библиотека вернула строки «Шихта», «Известняк», «Доломит», «Коксик», «Зола коксика», «Итог». Это наблюдение конкретного примера, а не жёстко заданный сервером список.
+
+### Сохранение и история агломерата
+
+`calculateAglom` не записывает данные. Результат содержит `totalCharge`, `totalFe`, `totalS`, `totalP`, `totalFeO`, `totalFe2O3`, `totalCaO`, `totalSiO2`, `totalAl2O3`, `totalMgO`, `totalMnO`, `totalTiO2`, `totalZn`, `totalPMPP`, `caOSiO2`, `totalOxides`, а также все строки `components`. Значения копируются из DLL без нормировки и дополнительного округления.
+
+`calculationReceipt` — подписанное сервером подтверждение пары полного ввода и результата, привязанное к текущему пользователю. Клиент хранит его вместе с результатом и передаёт в `saveAglomCalculation(name,input,calculationReceipt,parentId?)`. Сервер проверяет подпись и совпадение каждого расчётного параметра, затем сохраняет результат из подтверждения без повторного вызова DLL. Изменение ввода требует нового расчёта. Подтверждение работает после перезапуска с прежним `JWT_SIGNING_KEY`; смена ключа требует нового расчёта либо повторного чтения сохранённой записи. Оно не заменяет JWT входа.
+
+В отдельной БД `Aglo` создаётся запись с `id`, `userId`, `name`, `parentId`, `createdAt` UTC и JSONB-снимками ввода и результата с точностью double. Пустое имя запрещено; одинаковые названия разрешены. `userId`, ID и время назначает сервер. `aglomCalculations(page=1,pageSize=20)` возвращает metadata и `totalCount`, без снимков; размер страницы 1–100, порядок `createdAt DESC,id DESC`. `aglomCalculationById(calculationId)` возвращает полный `input` и `result`, включая новое подтверждение для читателя. Обычный пользователь видит свои записи, администратор — всех владельцев; чужой/неизвестный ID при чтении даёт `null`.
+
+`parentId` задаётся только при сохранении новой строки. У корня он пуст; у дочерней версии указывает непосредственно открытую исходную запись. Создавать детей можно только от собственных записей обеим ролям. Неизвестный родитель даёт `REFERENCE_NOT_FOUND`, чужой — `FORBIDDEN`. `aglomCalculationHistory(calculationId)` возвращает всё связное дерево от корня, включая соседние ветви, плоским списком metadata без JSON; чужой/неизвестный ID даёт пустой список. `renameAglomCalculation(calculationId,name)` меняет только имя. `deleteAglomCalculation(calculationId)` удаляет только лист; родитель с детьми даёт `REFERENCE_CONFLICT`. Неизменность снимков, владельца, времени и родительской связи защищена также в БД. Материалы шлакового справочника хранятся отдельно.
 
 ## Вход и права
 

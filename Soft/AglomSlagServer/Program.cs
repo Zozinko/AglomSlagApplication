@@ -20,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 string slagConnection;
 string authConnection;
+string agloConnection;
 AuthOptions authOptions;
 string[] browserOrigins;
 try
@@ -28,6 +29,7 @@ try
     browserOrigins = BrowserConfiguration.Origins(builder.Configuration);
     slagConnection = DatabaseConfiguration.Connection(builder.Configuration, "SlagModeContext", "CONNECTION_SLAG", "SlagMode");
     authConnection = DatabaseConfiguration.Connection(builder.Configuration, "AuthContext", "CONNECTION_AUTH", "Auth");
+    agloConnection = DatabaseConfiguration.Connection(builder.Configuration, "AgloContext", "CONNECTION_AGLO", "Aglo");
     authOptions = EF.IsDesignTime ? new AuthOptions("design", "design", new string('x', 32), 300, 5, 7) : AuthOptions.Load(builder.Configuration);
 }
 catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
@@ -61,7 +63,17 @@ builder.Services.AddPooledDbContextFactory<AuthContext>(opt =>
     })
         .EnableSensitiveDataLogging(false).EnableDetailedErrors(false), poolSize: 128);
 
+builder.Services.AddPooledDbContextFactory<AgloContext>(opt =>
+    opt.UseNpgsql(agloConnection, npgsql =>
+    {
+        if (EF.IsDesignTime) npgsql.CommandTimeout(180);
+    })
+        .EnableSensitiveDataLogging(false).EnableDetailedErrors(false), poolSize: 128);
+
 builder.Services.AddScoped<AglomCalculationService>();
+builder.Services.AddSingleton<AglomReceiptService>();
+builder.Services.AddScoped<AglomSnapshotService>();
+builder.Services.AddScoped<AglomVersionService>();
 builder.Services.AddScoped<AglomCalculatorService>();
 builder.Services.AddScoped<SlagModeQueryService>();
 builder.Services.AddScoped<SlagModeCalculationService>();
@@ -112,6 +124,7 @@ builder.Services.AddGraphQLServer()
     })
     .AddAuthorization()
     .AddPeriodTypes()
+    .AddAglomTypes()
     .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = builder.Environment.IsDevelopment())
     .AddErrorFilter<PublicErrorFilter>(services => services.GetRootServiceProvider().GetRequiredService<PublicErrorFilter>())
     .AddQueryType<Query>()

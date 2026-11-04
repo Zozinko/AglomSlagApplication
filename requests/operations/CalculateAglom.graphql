@@ -1,6 +1,8 @@
 mutation CalculateAglom($input: CalculateAglomInput!) {
   calculateAglom(input: $input) {
-    id message
+    message calculationReceipt
+    totalCharge totalFe totalS totalP totalFeO totalFe2O3 totalCaO totalSiO2
+    totalAl2O3 totalMgO totalMnO totalTiO2 totalZn totalPMPP caOSiO2 totalOxides
     components {
       componentName reportComponentOfCharge reportFe reportS reportP
       reportFeO reportFe2O3 reportCaO reportSiO2 reportAl2O3 reportMgO

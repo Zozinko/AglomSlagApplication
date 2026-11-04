@@ -1,0 +1,21 @@
+query AglomCalculationById($calculationId: Int!) {
+  aglomCalculationById(calculationId: $calculationId) {
+    id userId name parentId createdAt
+    input { compositionOfCokeAsh { fe caO siO2 al2O3 mgO p }
+    compositionOfCoke { consumption percentAsh percentSulfur percentVolatiles }
+    fluxAdditions {
+      limestone { caO siO2 al2O3 mgO }
+      dolomite { caO siO2 al2O3 mgO }
+    }
+    chargeComponents { name weight wet pmpp fe feO caO siO2 mgO al2O3 tiO2 s p cr zn mnO }
+    aglomParameters { basicity feOinAgl fluxType } }
+    result { message calculationReceipt
+    totalCharge totalFe totalS totalP totalFeO totalFe2O3 totalCaO totalSiO2
+    totalAl2O3 totalMgO totalMnO totalTiO2 totalZn totalPMPP caOSiO2 totalOxides
+    components {
+      componentName reportComponentOfCharge reportFe reportS reportP reportFeO
+      reportFe2O3 reportCaO reportSiO2 reportAl2O3 reportMgO reportMnO reportTiO2
+      reportZn reportPMPP reportCaO_SiO2 reportOxideSum
+    } }
+  }
+}

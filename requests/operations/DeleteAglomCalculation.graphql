@@ -1,0 +1,3 @@
+mutation DeleteAglomCalculation($calculationId: Int!) {
+  deleteAglomCalculation(calculationId: $calculationId)
+}

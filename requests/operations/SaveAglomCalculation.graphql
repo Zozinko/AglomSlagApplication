@@ -1,0 +1,13 @@
+mutation SaveAglomCalculation($name: String!, $input: CalculateAglomInput!, $calculationReceipt: String!, $parentId: Int) {
+  saveAglomCalculation(name: $name, input: $input, calculationReceipt: $calculationReceipt, parentId: $parentId) {
+    id userId name parentId createdAt
+    result { message calculationReceipt
+    totalCharge totalFe totalS totalP totalFeO totalFe2O3 totalCaO totalSiO2
+    totalAl2O3 totalMgO totalMnO totalTiO2 totalZn totalPMPP caOSiO2 totalOxides
+    components {
+      componentName reportComponentOfCharge reportFe reportS reportP reportFeO
+      reportFe2O3 reportCaO reportSiO2 reportAl2O3 reportMgO reportMnO reportTiO2
+      reportZn reportPMPP reportCaO_SiO2 reportOxideSum
+    } }
+  }
+}

@@ -4,6 +4,12 @@ schema {
 }
 
 type Query {
+  aglomCalculations(page: Int! = 1, pageSize: Int! = 20): AglomCalculationPageOutput!
+    @cost(weight: "10")
+  aglomCalculationById(calculationId: Int!): AglomCalculationOutput
+    @cost(weight: "10")
+  aglomCalculationHistory(calculationId: Int!): [AglomCalculationSummaryOutput!]!
+    @cost(weight: "10")
   hello: String!
   blastFurnaces: [BlastFurnace!]! @cost(weight: "10")
   componentGuides: [ComponentGuide!]! @cost(weight: "10")
@@ -22,6 +28,15 @@ type Query {
 }
 
 type Mutation {
+  saveAglomCalculation(
+    name: String!
+    input: CalculateAglomInput!
+    calculationReceipt: String!
+    parentId: Int
+  ): AglomCalculationOutput! @cost(weight: "10")
+  renameAglomCalculation(calculationId: Int!, name: String!): AglomCalculationSummaryOutput
+    @cost(weight: "10")
+  deleteAglomCalculation(calculationId: Int!): Boolean! @cost(weight: "10")
   login(input: LoginInput!): LoginPayload! @cost(weight: "10")
   logout: Boolean! @cost(weight: "10")
   changePassword(currentPassword: String!, newPassword: String!): Boolean!
@@ -52,10 +67,86 @@ type Mutation {
   calculatePeriodPair(input: ScenarioSnapshotV1Input!): ReferenceCalculationResultV1!
 }
 
-type AglomCalculationResult {
+type AglomCalculationOutput {
+  input: AglomInputSnapshot!
+  result: AglomCalculationResult!
   id: Int!
+  userId: Int!
+  name: String!
+  parentId: Int
+  createdAt: DateTime!
+}
+
+type AglomCalculationPageOutput {
+  page: Int!
+  pageSize: Int!
+  totalCount: Int!
+  items: [AglomCalculationSummaryOutput!]!
+}
+
+type AglomCalculationResult {
   message: String!
   components: [AglomComponentResult!]!
+  calculationReceipt: String!
+  totalCharge: Float!
+  totalFe: Float!
+  totalS: Float!
+  totalP: Float!
+  totalFeO: Float!
+  totalFe2O3: Float!
+  totalCaO: Float!
+  totalSiO2: Float!
+  totalAl2O3: Float!
+  totalMgO: Float!
+  totalMnO: Float!
+  totalTiO2: Float!
+  totalZn: Float!
+  totalPMPP: Float!
+  caOSiO2: Float!
+  totalOxides: Float!
+}
+
+type AglomCalculationSummaryOutput {
+  id: Int!
+  userId: Int!
+  name: String!
+  parentId: Int
+  createdAt: DateTime!
+}
+
+type AglomChargeComponentSnapshot {
+  name: String!
+  weight: Float!
+  wet: Float!
+  pmpp: Float!
+  fe: Float!
+  feO: Float!
+  caO: Float!
+  siO2: Float!
+  mgO: Float!
+  al2O3: Float!
+  tiO2: Float!
+  s: Float!
+  p: Float!
+  cr: Float!
+  zn: Float!
+  mnO: Float!
+}
+
+type AglomCokeAshSnapshot {
+  fe: Float!
+  caO: Float!
+  siO2: Float!
+  al2O3: Float!
+  mgO: Float!
+  p: Float!
+}
+
+type AglomCokeSnapshot {
+  consumption: Float!
+  percentAsh: Float!
+  percentSulfur: Float!
+  percentVolatiles: Float!
 }
 
 type AglomComponentResult {
@@ -76,6 +167,32 @@ type AglomComponentResult {
   reportPMPP: Float!
   reportCaO_SiO2: Float!
   reportOxideSum: Float!
+}
+
+type AglomFluxAdditionsSnapshot {
+  limestone: AglomFluxCompositionSnapshot!
+  dolomite: AglomFluxCompositionSnapshot!
+}
+
+type AglomFluxCompositionSnapshot {
+  caO: Float!
+  siO2: Float!
+  al2O3: Float!
+  mgO: Float!
+}
+
+type AglomInputSnapshot {
+  compositionOfCokeAsh: AglomCokeAshSnapshot!
+  compositionOfCoke: AglomCokeSnapshot!
+  fluxAdditions: AglomFluxAdditionsSnapshot!
+  chargeComponents: [AglomChargeComponentSnapshot!]!
+  aglomParameters: AglomParametersSnapshot!
+}
+
+type AglomParametersSnapshot {
+  basicity: Float!
+  feOinAgl: Float!
+  fluxType: FluxType!
 }
 
 type BlastFurnace {
@@ -595,13 +712,13 @@ input BlastParametersV1Input {
 }
 
 input CalculateAglomInput {
-  userId: Int!
+  userId: Int @deprecated(reason: "Владелец определяется из текущей сессии; поле игнорируется.")
   compositionOfCokeAsh: CompositionOfCokeAshInput!
   compositionOfCoke: CompositionOfCokeInput!
   fluxAdditions: FluxAdditionsInput!
   chargeComponents: [ChargeComponentInput!]!
   aglomParameters: AglomParametersInput!
-  createPreset: Boolean!
+  createPreset: Boolean! = false @deprecated(reason: "Используйте отдельное сохранение именованного расчёта.")
 }
 
 input CalculationSnapshotV1Input {

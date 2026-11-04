@@ -63,7 +63,7 @@ function assertMaterialParts(result, materials) {
   assert.ok(Math.abs(result.totalMat - total) < 1e-5, 'totalMat should equal summed input consumption');
 }
 
-test('calculateAglom serializes the selected report and echoes the supplied userId for both flux types', async () => {
+test('calculateAglom returns an unsaved full report and ignores legacy userId for both flux types', async () => {
   const base = example('CalculateAglom');
 
   for (const [index, fluxType] of ['LIMESTONE', 'DOLOMITE'].entries()) {
@@ -72,7 +72,9 @@ test('calculateAglom serializes the selected report and echoes the supplied user
     variables.input.aglomParameters.fluxType = fluxType;
 
     const result = (await operation('CalculateAglom', variables)).calculateAglom;
-    assert.equal(result.id, variables.input.userId);
+    assert.equal(Object.hasOwn(result, 'id'), false);
+    assert.equal(typeof result.calculationReceipt, 'string');
+    assert.ok(result.calculationReceipt.length > 0);
     assert.equal(result.message, 'Расчёт выполнен');
     assert.ok(Array.isArray(result.components));
     assert.ok(result.components.length > 0, 'calculation should return report rows');

@@ -1,0 +1,3 @@
+query AglomCalculationHistory($calculationId: Int!) {
+  aglomCalculationHistory(calculationId: $calculationId) { id userId name parentId createdAt }
+}

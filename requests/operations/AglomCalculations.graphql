@@ -1,0 +1,5 @@
+query AglomCalculations($page: Int = 1, $pageSize: Int = 20) {
+  aglomCalculations(page: $page, pageSize: $pageSize) {
+    page pageSize totalCount items { id userId name parentId createdAt }
+  }
+}

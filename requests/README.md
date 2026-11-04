@@ -1,6 +1,6 @@
 # Запросы GraphQL
 
-Здесь находятся готовые запросы для входа, чтения, сохранения и расчётов. API содержит 7 запросов чтения/настроек (`query`) и 16 операций входа, изменения или расчёта (`mutation`).
+Здесь находятся готовые запросы для входа, чтения, сохранения и расчётов. API содержит 10 запросов чтения/настроек (`query`) и 19 операций входа, изменения или расчёта (`mutation`).
 
 Если приложение ещё не запущено, выполните [четыре шага настройки](../docs/configuration.md). Все команды ниже выполняются из корня репозитория. По умолчанию используется Docker: `http://localhost:5000/graphql`. Для API из IDE добавьте `-Endpoint http://localhost:5093/graphql`.
 
@@ -86,11 +86,35 @@ CalcVariants поддерживает страницы и фильтры isImpor
 
 | Операция | Вход → результат | Поведение |
 |---|---|---|
-| [CalculateAglom](operations/CalculateAglom.graphql) | CalculateAglomInput! → AglomCalculationResult! | расчёт через DLL; id — эхо input.userId, не ID записи и не право доступа; createPreset пока игнорируется |
+| [CalculateAglom](operations/CalculateAglom.graphql) | CalculateAglomInput! → AglomCalculationResult! | расчёт через DLL без записи; полный результат и calculationReceipt для отдельного сохранения |
 | [CalculateSlagMode](operations/CalculateSlagMode.graphql) | InputDataModelInput! → OutputSlagMode! | полные входные данные расчёта, без чтения/записи вариантов |
 | [CalculatePeriodPair](operations/CalculatePeriodPair.graphql) | ScenarioSnapshotV1Input! → ReferenceCalculationResultV1! | расчёт базы/проекта по принятому Core, диагностика и canonical ResultJson; без записи в БД |
 
-Сохранение набора настроек агломерата пока не реализовано. Вариант шлакового расчёта можно сохранить через AddCalcVariant, загрузить и преобразовать на клиенте по [таблице соответствий](contracts.md#преобразование-сохранённого-варианта-в-расчёт). Проверки интеграции DLL не являются научными эталонами.
+Вариант шлакового расчёта можно сохранить через AddCalcVariant, загрузить и преобразовать на клиенте по [таблице соответствий](contracts.md#преобразование-сохранённого-варианта-в-расчёт). Проверки интеграции DLL не являются научными эталонами.
+
+## Сохранение агломерата и версии
+
+После CalculateAglom сохраните полный ввод и `calculationReceipt` из ответа. Для [SaveAglomCalculation](operations/SaveAglomCalculation.graphql) передайте имя, этот ввод и подтверждение. Сервер сохранит результат без повторного расчёта, вернёт настоящий ID и дату UTC. При изменении ввода сначала выполните новый расчёт; устаревшее `createPreset=true` даёт `PRESET_NOT_SUPPORTED`. Клиентский `userId` игнорируется.
+
+| Операция | Аргументы | Результат |
+|---|---|---|
+| [AglomCalculations](operations/AglomCalculations.graphql) | page=1, pageSize=20 (1–100) | страница metadata своих записей; администратор видит всех |
+| [AglomCalculationById](operations/AglomCalculationById.graphql) | calculationId | полный ввод/результат; чужая/отсутствующая запись → null |
+| [SaveAglomCalculation](operations/SaveAglomCalculation.graphql) | name, input, calculationReceipt, parentId? | новая неизменяемая запись; одинаковые имена разрешены |
+| [AglomCalculationHistory](operations/AglomCalculationHistory.graphql) | calculationId любой версии | плоское дерево от корня, без расчётных JSON |
+| [RenameAglomCalculation](operations/RenameAglomCalculation.graphql) | calculationId, name | меняет только имя, сохраняя снимки и дату |
+| [DeleteAglomCalculation](operations/DeleteAglomCalculation.graphql) | calculationId | удаляет лист; родитель с детьми → REFERENCE_CONFLICT |
+
+Для ветвления откройте нужную версию, измените её ввод, рассчитайте и сохраните с `parentId`, равным ID открытой версии. A → B/C и B → D сохраняются отдельными строками; у D родитель B. Обе роли создают детей только от собственных записей. Администратор может читать, переименовывать и удалять доступные чужие записи по общим ограничениям. Пустое имя запрещено. [Подробный контракт](contracts.md#сохранение-и-история-агломерата).
+
+```powershell
+$agloInput = (Get-Content requests/examples/CalculateAglom.variables.json -Raw | ConvertFrom-Json).input
+$calculated = (.\requests\Invoke-GraphQL.ps1 -Operation CalculateAglom -AccessToken $user.accessToken -Variables @{ input = $agloInput }).data.calculateAglom
+$savedAglo = (.\requests\Invoke-GraphQL.ps1 -Operation SaveAglomCalculation -AccessToken $user.accessToken -Variables @{
+    name = 'Мой расчёт'; input = $agloInput; calculationReceipt = $calculated.calculationReceipt
+}).data.saveAglomCalculation
+.\requests\Invoke-GraphQL.ps1 -Operation AglomCalculationById -AccessToken $user.accessToken -Variables @{ calculationId = $savedAglo.id }
+```
 
 ## Создание, изменение и удаление печей
 

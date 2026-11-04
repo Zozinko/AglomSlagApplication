@@ -7,12 +7,14 @@ import { document, example, expectErrors, graphql, operation } from './helpers.m
 const EXPECTED_ROOT_FIELDS = {
   query: [
     'hello', 'blastFurnaces', 'componentGuides', 'calcVariants', 'calcVariantById', 'variantHistory', 'referenceDefaultSettings',
+    'aglomCalculations', 'aglomCalculationById', 'aglomCalculationHistory',
   ],
   mutation: [
     'calculateAglom', 'calculateSlagMode', 'addBlastFurnace', 'updateBlastFurnace',
     'deleteBlastFurnace', 'addComponentGuide', 'updateComponentGuide',
     'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant',
     'login', 'logout', 'changePassword', 'calculatePeriodPair',
+    'saveAglomCalculation', 'renameAglomCalculation', 'deleteAglomCalculation',
   ],
 };
 
@@ -47,8 +49,8 @@ test('Public SDL matches the documented schema', async () => {
   const actualMutation = parseRootFields(sdl, 'Mutation');
   assert.deepEqual([...actualQuery].sort(), [...EXPECTED_ROOT_FIELDS.query].sort());
   assert.deepEqual([...actualMutation].sort(), [...EXPECTED_ROOT_FIELDS.mutation].sort());
-  assert.equal(actualQuery.length, 7);
-  assert.equal(actualMutation.length, 16);
+  assert.equal(actualQuery.length, EXPECTED_ROOT_FIELDS.query.length);
+  assert.equal(actualMutation.length, EXPECTED_ROOT_FIELDS.mutation.length);
 });
 
 test('hello query returns the documented readiness string', async () => {
@@ -72,22 +74,22 @@ test('GraphQL rejects syntax, unknown fields, missing required values, wrong typ
     ['unknown field', 'query UnknownField { notARealField }', {}],
     [
       'missing required variable',
-      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { id } }',
+      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { message } }',
       {},
     ],
     [
       'missing required input fields',
-      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { id } }',
+      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { message } }',
       { input: {} },
     ],
     [
       'wrong scalar type',
-      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { id } }',
+      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { message } }',
       { input: { ...example('CalculateAglom').input, userId: 'not-an-integer' } },
     ],
     [
       'unknown enum value',
-      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { id } }',
+      'mutation Calculate($input: CalculateAglomInput!) { calculateAglom(input: $input) { message } }',
       { input: { ...example('CalculateAglom').input,
         aglomParameters: { ...example('CalculateAglom').input.aglomParameters, fluxType: 'NO_SUCH_FLUX' } } },
     ],

@@ -129,8 +129,8 @@ function failStartup(overrides) {
   return logs;
 }
 
-test('BUG-06/07: wrong password for either DB prevents startup without revealing credentials', () => {
-  for (const database of ['SlagMode', 'Auth']) {
+test('BUG-06/07: wrong password for any DB prevents startup without revealing credentials', () => {
+  for (const database of ['SlagMode', 'Auth', 'Aglo']) {
     const logs = failStartup({ [`ConnectionStrings__${database}Context`]: connection(database, 'definitely-wrong-password') });
     assert.match(logs, new RegExp(`${database}Context`));
   }
@@ -179,8 +179,9 @@ test('BUG-06/07: stopped PostgreSQL prevents startup and runtime DB failures sta
   const logs = failStartup({
     ConnectionStrings__SlagModeContext: connection('SlagMode'),
     ConnectionStrings__AuthContext: connection('Auth'),
+    ConnectionStrings__AgloContext: connection('Aglo'),
   });
-  assert.match(logs, /SlagModeContext|AuthContext/);
+  assert.match(logs, /SlagModeContext|AuthContext|AgloContext/);
   const response = await graphql('{ blastFurnaces { bfId } }');
   expectErrors(response, { code: 'INTERNAL_ERROR', field: 'blastFurnaces' });
   assert.doesNotMatch(JSON.stringify(response.body), /stackTrace|exceptionType|Npgsql|SELECT |Password|api-tests-only|ConnectionString/i);

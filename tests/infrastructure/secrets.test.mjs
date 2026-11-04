@@ -92,6 +92,7 @@ test('SEC-01: native host runtime loads Development env file and preserves proce
     assert.ok(endpoint, `Native .NET 10 runtime must start using the same loader as Rider profiles: ${logs}`);
     assert.match(logs, /Database check succeeded for SlagModeContext/);
     assert.match(logs, /Database check succeeded for AuthContext/);
+    assert.match(logs, /Database check succeeded for AgloContext/);
     const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.API_TEST_ACCESS_TOKEN}` }, body: '{"query":"{ hello blastFurnaces { bfId } }"}' });
     const body = await response.json();
     assert.equal(body.errors, undefined);
@@ -120,15 +121,17 @@ test('SEC-01: rotating the existing role preserves data and both consumers use t
     assert.notEqual(old.status, 0);
     safe(old.stdout + old.stderr);
     safe(docker('run', '--rm', '--no-deps', '-e', `DB_PASSWORD=${rotated}`, 'migrator'));
-    // Both historical migrator aliases still override DB_* and apply both contexts.
+    // All migrator aliases override DB_* and apply all three contexts.
     safe(docker('run', '--rm', '--no-deps', '-e', 'DB_PASSWORD=invalid-override',
       '-e', `CONNECTION_SLAG=${connection('SlagMode', rotated)}`,
-      '-e', `CONNECTION_AUTH=${connection('Auth', rotated)}`, 'migrator'));
+      '-e', `CONNECTION_AUTH=${connection('Auth', rotated)}`,
+      '-e', `CONNECTION_AGLO=${connection('Aglo', rotated)}`, 'migrator'));
     const name = `${project}-rotation-check`;
     try {
       docker('run', '-d', '--no-deps', '--name', name, '-e', 'DB_PASSWORD=invalid-override',
         '-e', `ConnectionStrings__SlagModeContext=${connection('SlagMode', rotated)}`,
-        '-e', `CONNECTION_AUTH=${connection('Auth', rotated)}`, 'api');
+        '-e', `CONNECTION_AUTH=${connection('Auth', rotated)}`,
+        '-e', `ConnectionStrings__AgloContext=${connection('Aglo', rotated)}`, 'api');
       let logs = '';
       for (let i = 0; i < 100; i++) {
         logs = direct('logs', name);
@@ -139,6 +142,7 @@ test('SEC-01: rotating the existing role preserves data and both consumers use t
       assert.match(logs, /Now listening/);
       assert.match(logs, /Database check succeeded for SlagModeContext/);
       assert.match(logs, /Database check succeeded for AuthContext/);
+      assert.match(logs, /Database check succeeded for AgloContext/);
       assert.equal(countRows(), before, 'Password rotation and repeated migrations preserve existing rows');
     } finally { direct('rm', '-f', name); }
   } finally { alter(password); }

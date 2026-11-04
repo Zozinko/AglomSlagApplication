@@ -1,17 +1,23 @@
-﻿using AglomSlagServer.Types;
+using AglomSlagServer.Types;
 using AglomSlagServer.Types.Inputs;
 using AglomCalculator.Contracts;
 using AglomCalculator.Services;
+using AglomSlagServer.Auth;
+using AglomSlagServer.Errors;
 
 namespace AglomGraphQL.Api.Services;
 
 public class AglomCalculationService
 {
     private readonly AglomCalculatorService _calculator;
+    private readonly AglomReceiptService _receipts;
+    private readonly CurrentActor _actor;
 
-    public AglomCalculationService(AglomCalculatorService calculator)
+    public AglomCalculationService(AglomCalculatorService calculator, AglomReceiptService receipts, CurrentActor actor)
     {
         _calculator = calculator;
+        _receipts = receipts;
+        _actor = actor;
     }
 
     private CalculateAglomRequest MapToCalculatorRequest(CalculateAglomInput input)
@@ -85,35 +91,65 @@ public class AglomCalculationService
 
     public AglomCalculationResult Calculate(CalculateAglomInput input)
     {
-        var calculatorRequest = MapToCalculatorRequest(input);
-        var calculatorResponse = _calculator.Calculate(calculatorRequest);
-
-        return new AglomCalculationResult
+        AglomInputValidation.Validate(input);
+        var owner = _actor.UserId;
+        try
         {
-            Id = input.UserId,
-            Message = "Расчёт выполнен",
-            Components = calculatorResponse.Components
-                .Select(x => new AglomComponentResult
-                {
-                    ComponentName = x.ComponentName,
-                    ReportComponentOfCharge = x.ReportComponentOfCharge,
-                    ReportFe = x.ReportFe,
-                    ReportS = x.ReportS,
-                    ReportP = x.ReportP,
-                    ReportFeO = x.ReportFeO,
-                    ReportFe2O3 = x.ReportFe2O3,
-                    ReportCaO = x.ReportCaO,
-                    ReportSiO2 = x.ReportSiO2,
-                    ReportAl2O3 = x.ReportAl2O3,
-                    ReportMgO = x.ReportMgO,
-                    ReportMnO = x.ReportMnO,
-                    ReportTiO2 = x.ReportTiO2,
-                    ReportZn = x.ReportZn,
-                    ReportPMPP = x.ReportPMPP,
-                    ReportCaO_SiO2 = x.ReportCaO_SiO2,
-                    ReportOxideSum = x.ReportOxideSum
-                })
-                .ToList()
-        };
+            var calculatorRequest = MapToCalculatorRequest(input);
+            var calculatorResponse = _calculator.Calculate(calculatorRequest);
+            var result = new AglomCalculationResult
+            {
+                Message = "Расчёт выполнен",
+                TotalCharge = calculatorResponse.TotalCharge,
+                TotalFe = calculatorResponse.TotalFe,
+                TotalS = calculatorResponse.TotalS,
+                TotalP = calculatorResponse.TotalP,
+                TotalFeO = calculatorResponse.TotalFeO,
+                TotalFe2O3 = calculatorResponse.TotalFe2O3,
+                TotalCaO = calculatorResponse.TotalCaO,
+                TotalSiO2 = calculatorResponse.TotalSiO2,
+                TotalAl2O3 = calculatorResponse.TotalAl2O3,
+                TotalMgO = calculatorResponse.TotalMgO,
+                TotalMnO = calculatorResponse.TotalMnO,
+                TotalTiO2 = calculatorResponse.TotalTiO2,
+                TotalZn = calculatorResponse.TotalZn,
+                TotalPMPP = calculatorResponse.TotalPMPP,
+                CaOSiO2 = calculatorResponse.CaOSiO2,
+                TotalOxides = calculatorResponse.TotalOxides,
+
+                Components = calculatorResponse.Components
+                    .Select(x => new AglomComponentResult
+                    {
+                        ComponentName = x.ComponentName,
+                        ReportComponentOfCharge = x.ReportComponentOfCharge,
+                        ReportFe = x.ReportFe,
+                        ReportS = x.ReportS,
+                        ReportP = x.ReportP,
+                        ReportFeO = x.ReportFeO,
+                        ReportFe2O3 = x.ReportFe2O3,
+                        ReportCaO = x.ReportCaO,
+                        ReportSiO2 = x.ReportSiO2,
+                        ReportAl2O3 = x.ReportAl2O3,
+                        ReportMgO = x.ReportMgO,
+                        ReportMnO = x.ReportMnO,
+                        ReportTiO2 = x.ReportTiO2,
+                        ReportZn = x.ReportZn,
+                        ReportPMPP = x.ReportPMPP,
+                        ReportCaO_SiO2 = x.ReportCaO_SiO2,
+                        ReportOxideSum = x.ReportOxideSum
+                    })
+                    .ToList()
+            };
+            CalculationValidation.FiniteTree(result, output: true);
+            if (result.Components.Count == 0) throw CalculationValidation.Failed();
+            result.CalculationReceipt = _receipts.Issue(owner, input, result);
+            return result;
+        }
+        catch (ApiException) { throw; }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"{PublicErrorCodes.CalculationFailed}: {exception.GetType().Name}");
+            throw CalculationValidation.Failed();
+        }
     }
 }

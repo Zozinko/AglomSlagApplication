@@ -1,0 +1,3 @@
+mutation RenameAglomCalculation($calculationId: Int!, $name: String!) {
+  renameAglomCalculation(calculationId: $calculationId, name: $name) { id userId name parentId createdAt }
+}

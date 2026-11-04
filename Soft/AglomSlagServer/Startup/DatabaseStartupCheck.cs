@@ -9,10 +9,11 @@ internal static class DatabaseStartupCheck
     internal static async Task<bool> CheckAsync(IServiceProvider services, ILogger logger)
     {
         using var scope = services.CreateScope();
-        // Do not short circuit: report both required databases.
+        // Do not short circuit: report every required database.
         var slag = await CheckAsync<SlagModeContext>(scope.ServiceProvider, logger);
         var auth = await CheckAsync<AuthContext>(scope.ServiceProvider, logger);
-        return slag && auth;
+        var aglo = await CheckAsync<AgloContext>(scope.ServiceProvider, logger);
+        return slag && auth && aglo;
     }
 
     private static async Task<bool> CheckAsync<TContext>(IServiceProvider services, ILogger logger)

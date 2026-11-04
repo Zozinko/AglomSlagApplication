@@ -11,7 +11,7 @@ using HotChocolate.Authorization;
 namespace AglomSlagServer.Mutations;
 
 [Authorize]
-public class Mutation(SlagModeCalculationService slagCalcService, AglomCalculationService aglomCalcService, SlagModeQueryService slagModeService)
+public partial class Mutation(SlagModeCalculationService slagCalcService, AglomCalculationService aglomCalcService, SlagModeQueryService slagModeService)
 {
     [AllowAnonymous]
     public Task<LoginPayload> Login(LoginInput input, [Service] AuthService auth) => auth.LoginAsync(input);
