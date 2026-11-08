@@ -440,6 +440,9 @@ FodyWeavers.xsd
 Soft/DBStructure/DBStructure.slnx
 /baseData
 
+# New private import data stay local; published demonstration files may be tracked.
+/examples/import/private/
+
 # Keep the log directory, but never version its generated contents.
 !/logs/
 /logs/*

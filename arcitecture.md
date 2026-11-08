@@ -9,6 +9,7 @@
 1. Для запуска открыть [настройку](docs/configuration.md): заполнить `Soft/.env` и выполнить одну команду Docker.
 2. Для работы с API открыть [примеры запросов](requests/README.md).
 3. Перед изменением кода прочитать [правила проекта](docs/repository-management.md), проверить `git status --short` и местные `AGENTS.md`, если они появились.
+   Порядок делегирования, выбора модели, ревью и тестов — в [процессе разработки](docs/development-workflow.md).
 4. Найти метод в `GraphQL/Queries/Query.cs` или `GraphQL/Mutations/Mutation.cs`, затем перейти к его сервису.
 5. Названия и типы полей сверять с [схемой API](requests/schema.graphql), их смысл — со [словарём полей](requests/contracts.md).
 
@@ -56,6 +57,8 @@ docker compose --env-file Soft/.env -f Soft/Docker-compose.yml up -d --build
 | `tasks/<ID>/` | Отчёты о выполненных задачах |
 | `logs/` | Журналы запусков; не входят в Git |
 | `baseData/` | Исходная книга Excel для импорта |
+| `examples/import/` | Готовые файлы и инструкция для показа импорта из разрешённых публичных данных |
+| `examples/import/private/` | Новые частные отчёты и результаты; вне Git |
 
 Все проекты находятся именно в `Soft` с заглавной S. В Linux регистр имени важен. Интерфейс, GraphQL и REST обслуживаются одним ASP.NET Core приложением. Подписок GraphQL и автоматического GitHub CI нет.
 

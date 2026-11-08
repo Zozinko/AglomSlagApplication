@@ -50,6 +50,7 @@
 | `api/full-variants.test.mjs`, `infrastructure/full-variants.test.mjs` | полный nullable snapshot, точность double/null/zero, независимые проекты с замороженной базой, unknown JSON extensions, миграция старых записей и транзакционный откат |
 | `api/period-calculations.test.mjs`, `tests/ref05` | база/проект по принятому Core, конечный/первичный шлак, политермы, preset, canonical ResultJson, input hash и сохранение без скрытого расчёта |
 | `api/imports.test.mjs`, `infrastructure/imports.test.mjs`, `tests/ReportImport.Tests` | исходный Excel/месячный JSON, выбранные месяцы, происхождение/пропуски/кеши формул, limits, явное допущение отсева, batch/repeat/conflict, атомарность и неизменность оригиналов |
+| `api/import-examples.test.mjs`, `frontend/import-examples.test.mjs` | готовые файлы `examples/import/`, весь ввод/происхождение браузера и C#, реальный импорт/расчёт обеими ролями, повторы/конфликт, portable IDs и защита новых частных путей |
 | `api/import-corrections.test.mjs`, `tests/ReportImport.Tests` | исправления XLSX/JSON, строгие пути/RowID/единицы, исходные байты/ячейки и `UserInput`, повтор/конфликт, зависимые и неизвестные блокировки, отказ всего набора |
 | `api/versions.test.mjs`, `infrastructure/versions.test.mjs`, `tests/ref08` | expectedVersion, конкурентные изменения, revision/history, конфликт после удаления, неизменность истории и privacy происхождения |
 | `api/paging.test.mjs`, `infrastructure/paging.test.mjs` | brief DTO, default/limits/past-end, фильтры UTC, обе роли, SQL count/order/paging, отрицательные/нулевые ID, отсутствие старых catalog backlists |
@@ -124,6 +125,8 @@ same-origin режим независимо от разрешения внешн
 `calcVariantById`; проверки состава и владельца сохраняются.
 
 ## Где смотреть результаты
+
+Общий прогон IMP-EXAMPLES-01 / DEV-WORKFLOW-01 08.11.2026: **287/287 Node-тестов** (включая 41 frontend и 159 HTTP/API), все .NET-проверки — код 0, без отказов, отмен и пропусков. Публичная SDL не изменилась. [Протокол примеров](../tasks/IMP-EXAMPLES-01/verification.md).
 
 Общий прогон серверных зависимостей интерфейса 08.11.2026 **без `-UpdateSchema`**: **278/278 Node-тестов**, **2762 расчётные проверки**, **332 проверки конвертера**, **231 проверка защиты импорта**, **128 проверок версий**, **60 проверок материала**, проверки хранения/миграций обеих частей, DLL и CredentialChecks — код 0, без пропусков. Release без предупреждений; публичная SDL сохранена. [Протокол BE](../tasks/BE-BACKEND/verification.md).
 
