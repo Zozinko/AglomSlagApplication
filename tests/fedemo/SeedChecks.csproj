@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Soft/DBStructure/DBStructure.csproj" />
+    <Content Include="../fixtures/ref05/reference-golden.json" Link="fixtures/reference-golden.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

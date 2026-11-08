@@ -42,6 +42,13 @@ public static class PreviewSpecification
                 new { path = "Reference.HotMetalTemperatureC", sheet = "Отчетные данные", row = 14, unit = "C" },
                 new { path = "Reference.LimestoneKgPerTHm", sheet = "Отчетные данные", row = 41, unit = "kg/t hot metal" }
             },
+            corrections = new
+            {
+                requestField = "corrections", maxCount = ImportCorrections.MaxCount, maxReasonLength = 1000,
+                scalarField = "scalars.path", materialFields = new[] { "Amount", "Composition.<composition.field>" },
+                rowId = "materials.rowId", units = "same as specification; ZnO is oxide mass %, not elemental Zn",
+                fields = new[] { "period", "field", "rowId", "value", "reason" }
+            },
             options = new { useAgglomerateScreeningsProxy = false },
             constants = new
             {

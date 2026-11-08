@@ -2,6 +2,7 @@ using AglomSlagServer.Errors;
 using AglomSlagServer.Types.Outputs;
 using DBStructure.Entities.SlagMode;
 using Microsoft.EntityFrameworkCore;
+using SlagModeSolver;
 using SlagModeSolver.DTOs.Periods;
 
 namespace AglomGraphQL.Api.Services;
@@ -24,6 +25,13 @@ public partial class SlagModeQueryService
                 throw VariantSnapshots.Error("Нельзя создать проект: заполните расходы всех ЖРМ базового периода.");
             var total = b.IronOreMaterials.Sum(x => x.Amount!.Value);
             if (!double.IsFinite(total) || total <= 0) throw VariantSnapshots.Error("Нельзя создать проект: суммарный расход ЖРМ должен быть положительным.");
+            if (source.IsImport)
+            {
+                // Initialize only a new project from an import; saved/manual settings remain authoritative.
+                var defaults = ReferencePeriodCalculator.ReferenceDefaultSettings();
+                snapshot.Coefficients = VariantSnapshots.Clone(defaults.Coefficients);
+                snapshot.Limits = VariantSnapshots.Clone(defaults.Limits);
+            }
             snapshot.ProjectInputs = new ProjectInputsV1
             {
                 DustKgPerTHm = b.DustKgPerTHm, HotMetalTemperatureC = b.HotMetalTemperatureC,

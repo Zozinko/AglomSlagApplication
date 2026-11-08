@@ -12,7 +12,7 @@ const direct = (...args) => execFileSync('docker', args, { encoding: 'utf8', tim
 const password = process.env.API_TEST_DB_PASSWORD;
 assert.ok(password);
 
-test('AGLO-01/05: ordinary migrator adds Aglo to a populated cluster and snapshots survive PostgreSQL restart', async () => {
+test('AGLO-01/05, FE-DEMO-01: ordinary migrator and PostgreSQL restart preserve populated Aglo/SlagMode snapshots', async () => {
   // The runner's primary PostgreSQL uses tmpfs: restarting it would destroy the suite.
   // Give this independent container its own disposable volume and no published port.
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
@@ -56,6 +56,22 @@ test('AGLO-01/05: ordinary migrator adds Aglo to a populated cluster and snapsho
     assert.equal(sql(`SELECT count(*) FROM pg_database WHERE datname='${database}'`), '0');
     migrate();
     for (const db of ['SlagMode', 'Auth']) assert.equal(sql('SELECT value FROM upgrade_marker', db), 'preserve-me');
+    assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL AND "SaveTime" IS NOT NULL', 'SlagMode'), '2');
+    // Preserve both legacy edits and a full demo edit across the actual entrypoint
+    // and durable PostgreSQL restart; the EF harness tests the earlier-schema upgrade.
+    sql(`UPDATE "CalcVariants" SET "VariantName"='legacy changed before restart' WHERE "VariantId"=-1;
+      UPDATE "CalcVariants" SET "VariantName"='full demo changed before restart' WHERE "VariantId"=-101;`, 'SlagMode');
+    const slagRoot = Number(sql(`INSERT INTO "CalcVariants"
+      SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||jsonb_build_object(
+        'VariantId',nextval(pg_get_serial_sequence('"CalcVariants"','VariantId')),
+        'VariantName','restart custom root','SnapshotJson','{"custom":true,"precise":0.1234567890123456789}'::jsonb))).*
+      FROM "CalcVariants" v WHERE "VariantId"=-101 RETURNING "VariantId"`, 'SlagMode').split('\n')[0]);
+    assert.ok(Number.isInteger(slagRoot) && slagRoot > 0);
+    const readSlag = () => sql(`SELECT jsonb_build_object(
+      'variants',(SELECT jsonb_agg(to_jsonb(v) ORDER BY "VariantId") FROM "CalcVariants" v),
+      'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h),
+      'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c))::text`, 'SlagMode');
+    const slagBefore = readSlag();
     assert.equal(sql('SELECT count(*) FROM "__EFMigrationsHistory"', database), '2');
     assert.equal(sql('SELECT count(*) FROM "AglomCalculations"', database), '2');
     assert.equal(sql('SELECT string_agg("Id"::text || \':\' || "UserId"::text, \',\' ORDER BY "Id" DESC) FROM "AglomCalculations"', database), '-1:-1,-2:-2');
@@ -68,9 +84,11 @@ test('AGLO-01/05: ordinary migrator adds Aglo to a populated cluster and snapsho
     const before = read();
     migrate();
     assert.equal(read(), before, 'Repeat migrator changed a populated tree');
+    assert.equal(readSlag(), slagBefore, 'Repeat migrator changed SlagMode snapshots or demo edits');
     direct('restart', container);
     await ready();
     assert.equal(read(), before, 'PostgreSQL restart changed saved snapshots/metadata');
+    assert.equal(readSlag(), slagBefore, 'PostgreSQL restart changed SlagMode snapshots/metadata');
     for (const db of ['SlagMode', 'Auth']) assert.equal(sql('SELECT value FROM upgrade_marker', db), 'preserve-me');
   } finally {
     direct('rm', '-f', container);

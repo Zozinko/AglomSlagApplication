@@ -5,7 +5,7 @@ namespace SlagModeSolver;
 public static partial class ReferencePeriodCalculator
 {
     // Exact defaults from AgxDocument.DefaultCoefficients and DiagnosticLimits.
-    // Returned only on explicit request; never auto-applied to input snapshots.
+    // Each call returns fresh settings; callers decide when to apply them.
     public static ReferenceSettingsPresetV1 ReferenceDefaultSettings() => new(
         "reference-default-v1",
         "Стартовый preset референса: замещение газа 0.7; исторический контроль использует отдельные 0.8 и другие пределы.",

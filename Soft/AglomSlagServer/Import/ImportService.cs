@@ -17,7 +17,8 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
     public const string SourceId = "mmk.dp1.monthly-report";
 
     public async Task<ImportReceipt> ImportAsync(byte[] original, string fileName, int bfId,
-        IReadOnlyList<string> periods, bool useAgglomerateScreeningsProxy, CancellationToken cancellationToken)
+        IReadOnlyList<string> periods, bool useAgglomerateScreeningsProxy, CancellationToken cancellationToken,
+        IReadOnlyList<ImportCorrection>? corrections = null)
     {
         var ownerId = actor.UserId;
         if (original.Length is 0 || original.LongLength > ImportLimits.MaxFileBytes)
@@ -36,6 +37,9 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
             selected.Add(new DateOnly(month.Year, month.Month, 1));
         }
         selected.Sort();
+        corrections ??= [];
+        try { ImportCorrections.ValidateRequest(corrections, periods); }
+        catch (InvalidDataException ex) { throw Failure(400, "IMPORT_CORRECTIONS_INVALID", ex.Message); }
         await using (var context = await contexts.CreateDbContextAsync(cancellationToken))
             if (!await context.BlastFurnaces.AnyAsync(x => x.BfId == bfId, cancellationToken))
                 throw Failure(404, "REFERENCE_NOT_FOUND", "Печь не найдена.");
@@ -46,7 +50,14 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
         if (format == ".json")
         {
             if (selected.Count != 1) throw Failure(400, "IMPORT_REQUEST_INVALID", "Месячный JSON содержит один выбранный период.");
-            try { jsonReport = MonthlyReportJson.Read(new MemoryStream(original, writable: false), new ImportOptions(useAgglomerateScreeningsProxy)); }
+            try
+            {
+                jsonReport = corrections.Count > 0
+                    ? MonthlyReportJson.ReadForCorrections(new MemoryStream(original, writable: false))
+                    : MonthlyReportJson.Read(new MemoryStream(original, writable: false), new ImportOptions(useAgglomerateScreeningsProxy));
+            }
+            catch (InvalidDataException ex) when (ex.Message.StartsWith("UploadedCorrectionsNotAllowed:", StringComparison.Ordinal))
+            { throw Failure(422, "IMPORT_CORRECTIONS_IN_FILE", ex.Message); }
             catch (Exception ex) when (ex is InvalidDataException or JsonException or System.Xml.XmlException or ArgumentException)
             { throw Failure(422, "IMPORT_FILE_INVALID", "Не удалось разобрать месячный JSON.", [new("IMPORT_FILE_INVALID", ex.Message)]); }
         }
@@ -57,12 +68,16 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
             MonthImportResult report;
             try
             {
+                var monthCorrections = corrections.Where(c => c.Period == period).ToArray();
                 report = jsonReport ?? MonthlyExcelReportReader.Read(new MemoryStream(original, writable: false), fileName,
-                    month.Year, month.Month, new ImportOptions(useAgglomerateScreeningsProxy));
+                    month.Year, month.Month, new ImportOptions(monthCorrections.Length == 0 && useAgglomerateScreeningsProxy));
                 if (report.Period != period) throw new InvalidDataException("Выбранный месяц не совпадает с месячным JSON.");
                 if (string.IsNullOrWhiteSpace(report.BasePeriod.Name)) throw new InvalidDataException("Название базового периода не должно быть пустым.");
                 // Revalidate and normalize uploaded documents without trusting their Issues list.
-                report = MonthlyReportJson.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(MonthlyReportJson.Serialize(report))));
+                if (monthCorrections.Length > 0)
+                    ImportCorrections.ApplyAndRevalidate(report, monthCorrections, useAgglomerateScreeningsProxy);
+                else
+                    report = MonthlyReportJson.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(MonthlyReportJson.Serialize(report))));
             }
             catch (Exception ex) when (ex is InvalidDataException or JsonException or System.Xml.XmlException or ArgumentException)
             { errors.Add(new("IMPORT_FILE_INVALID", ex.Message, period)); continue; }
@@ -174,26 +189,48 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
         };
         if (report.ExtensionData is { Count: > 0 })
             snapshot.ExtensionData = new() { ["importedReportExtensions"] = JsonSerializer.SerializeToElement(report.ExtensionData) };
+        if (report.Corrections is { Count: > 0 })
+        {
+            snapshot.ExtensionData ??= [];
+            snapshot.ExtensionData["importCorrections"] = JsonSerializer.SerializeToElement(report.Corrections);
+        }
         foreach (var field in report.CellSources)
         {
             // Control totals/alternate readings belong to the immutable report,
             // not to absent physical fields of PeriodData.
             if (field.Field.StartsWith("Reference.", StringComparison.Ordinal)) continue;
             var sourceOnly = field.Field.EndsWith(".Composition.ZnO", StringComparison.Ordinal);
+            var correction = ImportCorrections.FindForPath(report, field.Field);
             var value = ImportedValue(report.BasePeriod, field);
-            if (sourceOnly)
+            if (sourceOnly && correction is not null) value = correction.Value;
+            else if (sourceOnly)
             {
                 var raw = field.Cells.FirstOrDefault(c => c.Status == "number")?.RawValue;
                 if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number))
                     value = number;
                 else continue; // Legacy JSON may contain elemental Zn without the original ZnO reading.
             }
-            var origin = value is null ? ValueOrigin.Missing : field.Origin == "assumption" ? ValueOrigin.Assumed
+            var origin = correction is not null ? ValueOrigin.UserInput : value is null ? ValueOrigin.Missing : field.Origin == "assumption" ? ValueOrigin.Assumed
                 : field.Cells.Any(c => c.Status == "legacyCacheStatusUnavailable") ? ValueOrigin.LegacyUnknown
                 : field.Origin == "derived" ? ValueOrigin.Derived : ValueOrigin.Measured;
             snapshot.Values.Add(new ValueProvenanceV1 { Path = (sourceOnly ? "sourceValues." : "baseline.") + field.Field,
                 Value = value, Origin = origin,
-                Reason = field.RuleId ?? string.Join("; ", field.Cells.Select(c => $"{c.Sheet}!{c.Address}")) });
+                Reason = correction?.Reason ?? field.RuleId ?? string.Join("; ", field.Cells.Select(c => $"{c.Sheet}!{c.Address}")) });
+        }
+        // A supplied correction can fill a JSON value with no historical cell address.
+        foreach (var correction in report.Corrections ?? [])
+        {
+            var path = correction.RowId is null ? correction.Field
+                : $"{(correction.RowId.Contains(".ore.", StringComparison.Ordinal) ? "IronOreMaterials" : "Fluxes")}[{correction.RowId}].{correction.Field}";
+            var oxide = path.EndsWith(".Composition.ZnO", StringComparison.Ordinal);
+            Add(oxide ? "sourceValues." + path : "baseline." + path, correction.Value);
+            if (oxide) Add("baseline." + path[..^3] + "Zn", correction.Value * 65.38 / (65.38 + 15.999));
+            void Add(string target, double value)
+            {
+                if (!snapshot.Values.Any(v => v.Path == target))
+                    snapshot.Values.Add(new ValueProvenanceV1 { Path = target, Value = value,
+                        Origin = ValueOrigin.UserInput, Reason = correction.Reason });
+            }
         }
         return snapshot;
     }

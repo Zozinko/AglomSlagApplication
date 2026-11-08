@@ -38,7 +38,7 @@ public static class ImportEndpoints
             var file = form.Files[0];
             if (file.Length <= 0 || file.Length > ImportLimits.MaxFileBytes)
                 throw new ImportRequestException(413, "IMPORT_FILE_LIMIT", "Исходный файл пуст или превышает 32 МиБ.");
-            var allowed = new HashSet<string>(["bfId", "periods", "useAgglomerateScreeningsProxy"], StringComparer.Ordinal);
+            var allowed = new HashSet<string>(["bfId", "periods", "useAgglomerateScreeningsProxy", "corrections"], StringComparer.Ordinal);
             if (form.Keys.Any(key => !allowed.Contains(key)))
                 throw BadRequest("Неизвестные поля запроса. Владельца, источник и признак импорта назначает сервер.");
             string Field(string key) => form.TryGetValue(key, out var values) && values.Count == 1 && !string.IsNullOrWhiteSpace(values[0])
@@ -49,6 +49,13 @@ public static class ImportEndpoints
                 throw BadRequest("Явно задайте useAgglomerateScreeningsProxy=true или false.");
             var periods = JsonSerializer.Deserialize<List<string>>(Field("periods"))
                 ?? throw BadRequest("periods должен быть JSON-массивом месяцев ГГГГ-ММ.");
+            IReadOnlyList<ImportCorrection> corrections = [];
+            if (form.ContainsKey("corrections"))
+            {
+                try { corrections = ImportCorrections.ParseRequest(Field("corrections")); }
+                catch (Exception ex) when (ex is JsonException or InvalidDataException)
+                { throw BadRequest("corrections: ожидается массив {period,field,rowId?,value,reason} с допустимыми числовыми исправлениями."); }
+            }
             await using var input = file.OpenReadStream();
             await using var output = new MemoryStream();
             byte[] buffer = new byte[81920];
@@ -59,7 +66,7 @@ public static class ImportEndpoints
                     throw new ImportRequestException(413, "IMPORT_FILE_LIMIT", "Исходный файл превышает 32 МиБ.");
                 await output.WriteAsync(buffer.AsMemory(0, count), http.RequestAborted);
             }
-            var receipt = await service.ImportAsync(output.ToArray(), file.FileName, bfId, periods, proxy, http.RequestAborted);
+            var receipt = await service.ImportAsync(output.ToArray(), file.FileName, bfId, periods, proxy, http.RequestAborted, corrections);
             return Results.Ok(receipt);
         }
         catch (ImportRequestException ex) { return Results.Json(ex.Failure, statusCode: ex.Status); }

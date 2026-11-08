@@ -28,7 +28,15 @@ public static class MonthlyReportJson
         catch (JsonException ex) { throw new InvalidDataException("InvalidMonthlyJson: неверная структура или тип значения JSON.", ex); }
     }
 
-    private static MonthImportResult ReadDocument(Stream source)
+    // Only the server's original-file + corrections path uses this raw reader.
+    // Schema, identity, shape, legacy placeholders and provenance remain checked.
+    public static MonthImportResult ReadForCorrections(Stream source)
+    {
+        try { return ReadDocument(source, deferPhysicalValidation: true); }
+        catch (JsonException ex) { throw new InvalidDataException("InvalidMonthlyJson: неверная структура или тип значения JSON.", ex); }
+    }
+
+    private static MonthImportResult ReadDocument(Stream source, bool deferPhysicalValidation = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         using var data = new MemoryStream();
@@ -50,7 +58,9 @@ public static class MonthlyReportJson
             throw new InvalidDataException("InvalidMonthlyJson: отсутствует BasePeriod.");
         var result = document.RootElement.Deserialize<MonthImportResult>(Options)
             ?? throw new InvalidDataException("InvalidMonthlyJson: пустой документ.");
-        Validate(result);
+        if (document.RootElement.EnumerateObject().Any(p => p.Name.Equals("Corrections", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("UploadedCorrectionsNotAllowed: передайте исходный файл и отдельное поле corrections.");
+        Validate(result, deferPhysicalValidation);
         AdaptLegacyProvenance(result);
         RecheckSourceStatuses(result);
         ValidateImportedProxy(result);
@@ -69,7 +79,14 @@ public static class MonthlyReportJson
         return json;
     }
 
-    private static void Validate(MonthImportResult value)
+    internal static void RevalidateCorrected(MonthImportResult value)
+    {
+        Validate(value);
+        RecheckSourceStatuses(value);
+        ValidateImportedProxy(value);
+    }
+
+    private static void Validate(MonthImportResult value, bool deferPhysicalValidation = false)
     {
         if (value.SchemaVersion != Schema || value.DatePrecision != "month")
             throw new InvalidDataException("UnsupportedMonthlySchema: неизвестная версия или точность даты.");
@@ -97,10 +114,10 @@ public static class MonthlyReportJson
             if (number is null && !value.Issues.Any(i => i.Severity == "Blocking" && i.MissingFields.Contains(field.Path)))
                 value.Issues.Add(new ReportImportIssue { Severity = "Blocking", Code = "MissingValue",
                     MissingFields = [field.Path], Message = $"Отсутствует {field.Path}; сохранён null." });
-            if (number is double n && (!double.IsFinite(n) || n < 0 || field.Unit.EndsWith('%') && n > 100))
+            if (!deferPhysicalValidation && number is double n && (!double.IsFinite(n) || n < 0 || field.Unit.EndsWith('%') && n > 100))
                 throw new InvalidDataException($"InvalidMonthlyJson: недопустимое число {field.Path}.");
         }
-        CheckPhysicalNumbers(value.BasePeriod);
+        if (!deferPhysicalValidation) CheckPhysicalNumbers(value.BasePeriod);
         AssignMaterialIds(value.BasePeriod.IronOreMaterials, true);
         AssignMaterialIds(value.BasePeriod.Fluxes, false);
         foreach (var issue in value.Issues.Where(i => string.IsNullOrEmpty(i.RowId) && !string.IsNullOrEmpty(i.MaterialName)))
@@ -110,7 +127,7 @@ public static class MonthlyReportJson
         foreach (var material in value.BasePeriod.IronOreMaterials.Concat(value.BasePeriod.Fluxes))
         {
             if (!ids.Add(material.RowId)) throw new InvalidDataException("InvalidMonthlyJson: повтор rowId.");
-            if (material.Amount is double amount && (!double.IsFinite(amount) || amount < 0))
+            if (!deferPhysicalValidation && material.Amount is double amount && (!double.IsFinite(amount) || amount < 0))
                 throw new InvalidDataException("InvalidMonthlyJson: недопустимый расход материала.");
             // Old monthly v1 encoded missing analysis as zero plus MissingFields.
             // Restore those explicitly described placeholders to null, preserving the issue.
@@ -118,7 +135,7 @@ public static class MonthlyReportJson
                 .SelectMany(i => i.MissingFields).Distinct())
             {
                 var field = missing switch { "ZnO" => "Zn", "Пмпп" => "LossOnIgnition", _ => missing };
-                if (field == "Amount") continue;
+                if (field == "Amount" || ImportCorrections.IsCorrected(value, material.RowId, field)) continue;
                 var property = typeof(ChemicalCompositionV1).GetProperty(field);
                 if (property?.PropertyType != typeof(double?)) continue;
                 if (property.GetValue(material.Composition) is double known && known != 0)
@@ -127,7 +144,7 @@ public static class MonthlyReportJson
             }
             var chemistry = typeof(ChemicalCompositionV1).GetProperties().Where(p => p.PropertyType == typeof(double?));
             foreach (var property in chemistry)
-                if (property.GetValue(material.Composition) is double n && (!double.IsFinite(n) || n < 0 || n > 100))
+                if (!deferPhysicalValidation && property.GetValue(material.Composition) is double n && (!double.IsFinite(n) || n < 0 || n > 100))
                     throw new InvalidDataException($"InvalidMonthlyJson: недопустимый анализ {material.RowId}.{property.Name}.");
             if (material.Amount is null)
                 EnsureMissing("Amount");
@@ -233,7 +250,7 @@ public static class MonthlyReportJson
                     "missingFormulaCache" => "MissingFormulaCache", "excelError" => "ExcelCellError",
                     "invalidNumber" => "InvalidNumericCell", _ => null
                 };
-                if (code is not null && !value.Issues.Any(i => i.Code == code && i.Source == $"{source.Sheet}!{source.Address}"))
+                if (code is not null && !ImportCorrections.IsCorrectedPath(value, field.Field) && !value.Issues.Any(i => i.Code == code && i.Source == $"{source.Sheet}!{source.Address}"))
                     value.Issues.Add(new ReportImportIssue { Code = code, Severity = "Blocking", RowId = field.RowId,
                         Source = $"{source.Sheet}!{source.Address}", MissingFields = [field.Field], Message = "Блокировка восстановлена из состояния исходной ячейки." });
             }
@@ -241,12 +258,12 @@ public static class MonthlyReportJson
         foreach (var field in ReportMapping.Scalars)
         {
             var actual = ReportMapping.Get(value.BasePeriod, field.Path);
-            if (actual.HasValue && value.CellSources.Any(s => s.Field == field.Path && s.Origin == "source"
+            if (actual.HasValue && !ImportCorrections.IsCorrectedPath(value, field.Path) && value.CellSources.Any(s => s.Field == field.Path && s.Origin == "source"
                 && s.Cells.Any(c => c.Status == "blank")))
                 throw new InvalidDataException($"InvalidMonthlyJson: {field.Path} заполнен при пустом источнике.");
         }
         foreach (var field in ReportMapping.Scalars)
-            if (!value.CellSources.Any(s => s.Field == field.Path && s.Cells.Count > 0)
+            if (!ImportCorrections.IsCorrectedPath(value, field.Path) && !value.CellSources.Any(s => s.Field == field.Path && s.Cells.Count > 0)
                 && !value.Issues.Any(i => i.Code == "MissingProvenance" && i.MissingFields.Contains(field.Path)))
                 value.Issues.Add(new ReportImportIssue { Code = "MissingProvenance", Severity = "Blocking",
                     MissingFields = [field.Path], Message = "Отсутствует источник исходного поля." });

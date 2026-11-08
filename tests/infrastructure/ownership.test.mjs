@@ -139,11 +139,15 @@ test('OWN-01: legacy PostgreSQL upgrade backfills trustworthy owners without a p
   sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||'{"VariantId":101,"VariantName":"legacy-unowned"}'::jsonb)).* FROM "CalcVariants" v WHERE "VariantId"=-1; UPDATE "ComponentsGuide" SET "UserId"=12345;`, 'ApiOwnershipUpgrade');
   docker('run', '--rm', '--no-deps', '--entrypoint', 'dotnet', 'migrator', 'ef', 'database', 'update', ...args);
   assert.equal(sql('SELECT "UserId" FROM "CalcVariants" WHERE "VariantId"=101;', 'ApiOwnershipUpgrade'), '-1');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '5');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101);', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE ("VariantId"=-101 AND "UserId"=-1) OR ("VariantId"=-102 AND "UserId"=-2);', 'ApiOwnershipUpgrade'), '2');
   assert.equal(sql('SELECT COUNT(*) FROM "ComponentsGuide" WHERE "UserId"<>-1;', 'ApiOwnershipUpgrade'), '0');
   assert.equal(sql(`SELECT column_default IS NULL FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='UserId';`, 'ApiOwnershipUpgrade'), 't');
   docker('run', '--rm', '--no-deps', '--entrypoint', 'dotnet', 'migrator', 'ef', 'database', 'update', ...args);
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '5');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101);', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE ("VariantId"=-101 AND "UserId"=-1) OR ("VariantId"=-102 AND "UserId"=-2);', 'ApiOwnershipUpgrade'), '2');
 });
 
 

@@ -26,6 +26,14 @@ internal static class ImportCanonicalContent
             Diagnostics = report.Issues.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.RowId, StringComparer.Ordinal)
                 .Select(x => new { x.Code, x.Severity, x.RowId, MissingFields = x.MissingFields.Order(StringComparer.Ordinal).ToArray() }).ToArray()
         });
+        // Preserve the exact legacy canonical document when corrections are absent/empty.
+        if (report.Corrections is { Count: > 0 })
+        {
+            var extended = System.Text.Json.Nodes.JsonNode.Parse(content.GetRawText())!.AsObject();
+            extended["Corrections"] = JsonSerializer.SerializeToNode(report.Corrections
+                .OrderBy(c => c.Field, StringComparer.Ordinal).ThenBy(c => c.RowId, StringComparer.Ordinal));
+            content = JsonSerializer.SerializeToElement(extended);
+        }
         using var output = new MemoryStream();
         using (var writer = new Utf8JsonWriter(output)) WriteSorted(writer, content);
         var bytes = output.ToArray();

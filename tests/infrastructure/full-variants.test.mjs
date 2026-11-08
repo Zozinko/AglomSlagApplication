@@ -29,11 +29,13 @@ test('REF-02: upgrading a populated legacy database preserves every scalar, owne
     migrate('20261026125625_VariantOwnership');
     sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||'{"VariantId":101,"VariantName":"legacy-owned","UserId":451,"ParentId":-1,"SlagSContent":0.37}'::jsonb)).* FROM "CalcVariants" v WHERE v."VariantId"=-1;
       INSERT INTO "ComponentVariants" SELECT (jsonb_populate_record(NULL::"ComponentVariants",to_jsonb(c)||'{"VariantId":101,"Consumption":1234.567}'::jsonb)).* FROM "ComponentVariants" c WHERE c."VariantId"=-1 AND c."ComponentId"=-1;`, database);
-    const state = () => sql(`SELECT jsonb_build_object('variants',(SELECT jsonb_agg(to_jsonb(v)-'SnapshotJson'-'CalculationJson'-'Revision' ORDER BY "VariantId") FROM "CalcVariants" v),'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c),'guides',(SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g))::text;`, database);
+    const state = () => sql(`SELECT jsonb_build_object('variants',(SELECT jsonb_agg(to_jsonb(v)-'SnapshotJson'-'CalculationJson'-'Revision' ORDER BY "VariantId") FROM "CalcVariants" v WHERE "VariantId" IN (-1,-2,101)),'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c),'guides',(SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g))::text;`, database);
     const before = state();
     migrate();
     assert.equal(state(), before);
-    assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "SnapshotJson" IS NOT NULL;', database), '0');
+    assert.equal(sql('SELECT count(*) FROM "CalcVariants";', database), '5');
+    assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL;', database), '2');
+    assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SnapshotJson" IS NOT NULL;', database), '0');
     assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "Revision"<>1 OR "CalculationJson" IS NOT NULL;', database), '0');
     assert.equal(sql(`SELECT count(*) FROM information_schema.columns WHERE table_name='CalcVariants' AND data_type='real' AND is_nullable='YES';`, database), '20');
     assert.equal(sql(`SELECT data_type||':'||is_nullable FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='SnapshotJson';`, database), 'jsonb:YES');

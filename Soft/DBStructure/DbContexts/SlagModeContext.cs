@@ -1,4 +1,5 @@
 using DBStructure.Entities.SlagMode;
+using DBStructure.SeedData.SlagMode;
 using Microsoft.EntityFrameworkCore;
 
 namespace DBStructure.DbContexts
@@ -60,6 +61,7 @@ namespace DBStructure.DbContexts
             #endregion
 
             #region Data
+            modelBuilder.Entity<CalcVariant>().HasData(SlagModeDemoV1.Rows());
             // 1. Доменные печи
             modelBuilder.Entity<BlastFurnace>().HasData(
                 new BlastFurnace

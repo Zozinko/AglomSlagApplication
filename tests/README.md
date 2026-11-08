@@ -40,6 +40,9 @@
 | `api/variants.test.mjs` | поля вариантов и компонентов, дата UTC, смена печи и состава, очистка состава, независимость сохранённого состава от справочника, удаление зависимостей; отсутствие частичных изменений при отказе |
 | `api/aglom-snapshots.test.mjs`, `api/aglom-versions.test.mjs`, `tests/aglo01` | сохранение полного ввода/результата агломерата без пересчёта, подпись и актуальность результата, страницы, владельцы, ветви A→B/C и B→D, неизменяемость снимков и миграции Aglo |
 | `api/aglom-demo.test.mjs` | начальные корни двух владельцев, полный ввод и результат против проверенных примеров и фактической DLL; миграция и повторный запуск проверяются StorageChecks и infrastructure |
+| `api/slag-demo.test.mjs`, `tests/fedemo` | полные SlagMode demo обоих владельцев против независимого Core golden, базовый расчёт без записи, миграция чистой/заполненной БД и сохранность legacy/импортов/истории |
+| `api/default-settings.test.mjs` | полный `reference-default-v1` только для нового проекта от импорта, неизменность оригинала, сохранение ручных настроек при чтении/расчёте/сохранении и независимость ветвей |
+| `api/catalog-validation.test.mjs` | все восемь процентов справочника при add/update, 0/100 без нормировки, отказ без записи, lookup/права/владелец и отклонение неверных GraphQL Float |
 | `api/aglom-material.test.mjs`, `tests/aglo04` | сохранение восьми полей итога в шлаковый справочник, точность float, имя и часовой пояс, права, независимость материала/истории и снимка состава варианта |
 | `api/bug08-validation.test.mjs`, `api/bug10-nullability.test.mjs` | обе части без исключения Aglom: переполнение сумм до расчёта, законные нули, сохранность записей/истории при отказе, явное ограничение фазовой модели, обязательность имён и стабильность SDL, полные golden/roundtrip |
 | `api/calculations.test.mjs` | оба вида флюса агломерата и числовые поля отчёта; числовые результаты шлакового расчёта, суммы расходов и доли материалов; отказ при непригодных входных данных |
@@ -47,6 +50,7 @@
 | `api/full-variants.test.mjs`, `infrastructure/full-variants.test.mjs` | полный nullable snapshot, точность double/null/zero, независимые проекты с замороженной базой, unknown JSON extensions, миграция старых записей и транзакционный откат |
 | `api/period-calculations.test.mjs`, `tests/ref05` | база/проект по принятому Core, конечный/первичный шлак, политермы, preset, canonical ResultJson, input hash и сохранение без скрытого расчёта |
 | `api/imports.test.mjs`, `infrastructure/imports.test.mjs`, `tests/ReportImport.Tests` | исходный Excel/месячный JSON, выбранные месяцы, происхождение/пропуски/кеши формул, limits, явное допущение отсева, batch/repeat/conflict, атомарность и неизменность оригиналов |
+| `api/import-corrections.test.mjs`, `tests/ReportImport.Tests` | исправления XLSX/JSON, строгие пути/RowID/единицы, исходные байты/ячейки и `UserInput`, повтор/конфликт, зависимые и неизвестные блокировки, отказ всего набора |
 | `api/versions.test.mjs`, `infrastructure/versions.test.mjs`, `tests/ref08` | expectedVersion, конкурентные изменения, revision/history, конфликт после удаления, неизменность истории и privacy происхождения |
 | `api/paging.test.mjs`, `infrastructure/paging.test.mjs` | brief DTO, default/limits/past-end, фильтры UTC, обе роли, SQL count/order/paging, отрицательные/нулевые ID, отсутствие старых catalog backlists |
 | `api/browser-cors.test.mjs`, `infrastructure/browser-config.test.mjs` | разрешённый и посторонний origin, anonymous OPTIONS без записи, JWT, login/refresh/logout, pure metadata, пустая настройка и неверные origins |
@@ -120,6 +124,8 @@ same-origin режим независимо от разрешения внешн
 `calcVariantById`; проверки состава и владельца сохраняются.
 
 ## Где смотреть результаты
+
+Общий прогон серверных зависимостей интерфейса 08.11.2026 **без `-UpdateSchema`**: **278/278 Node-тестов**, **2762 расчётные проверки**, **332 проверки конвертера**, **231 проверка защиты импорта**, **128 проверок версий**, **60 проверок материала**, проверки хранения/миграций обеих частей, DLL и CredentialChecks — код 0, без пропусков. Release без предупреждений; публичная SDL сохранена. [Протокол BE](../tasks/BE-BACKEND/verification.md).
 
 Последний полный прогон BUG 04.11.2026 для обеих частей **без `-UpdateSchema`**: **261/261 Node-тестов**, **2762 расчётных проверки**, **60 проверок материала** и все остальные .NET-проверки прошли, код 0. Release — 0 предупреждений/ошибок; SDL не изменён. [Протокол BUG](../tasks/bugfixes/verification-2026-11-04.md).
 

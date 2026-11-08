@@ -96,7 +96,7 @@ public partial class SlagModeQueryService
     public async Task<ComponentGuideOutput> AddComponentGuideAsync(ComponentGuideInput input)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        ValidateName(input.ComponentName);
+        ValidateComponentGuide(input);
         var component = new ComponentGuide
         {
             ComponentName = input.ComponentName,
@@ -122,7 +122,7 @@ public partial class SlagModeQueryService
         var component = await context.ComponentsGuide.SingleOrDefaultAsync(c => c.ComponentId == componentId && (_actor.Admin || c.UserId == _actor.UserId));
         if (component == null) return null;
 
-        ValidateName(input.ComponentName);
+        ValidateComponentGuide(input);
         component.ComponentName = input.ComponentName;
         component.FeContent = input.FeContent;
         component.SiO2Content = input.SiO2Content;
@@ -352,6 +352,26 @@ public partial class SlagModeQueryService
         await context.SaveChangesAsync();
         return true;
     }
+    private static void ValidateComponentGuide(ComponentGuideInput input)
+    {
+        ValidateName(input.ComponentName);
+        ValidatePercentage(input.FeContent, nameof(input.FeContent));
+        ValidatePercentage(input.SiO2Content, nameof(input.SiO2Content));
+        ValidatePercentage(input.Al2O3Content, nameof(input.Al2O3Content));
+        ValidatePercentage(input.CaOContent, nameof(input.CaOContent));
+        ValidatePercentage(input.MgOContent, nameof(input.MgOContent));
+        ValidatePercentage(input.SContent, nameof(input.SContent));
+        ValidatePercentage(input.MnOContent, nameof(input.MnOContent));
+        ValidatePercentage(input.TiO2Content, nameof(input.TiO2Content));
+    }
+
+    private static void ValidatePercentage(float value, string field)
+    {
+        if (!float.IsFinite(value) || value < 0 || value > 100)
+            throw new ApiException(PublicErrorCodes.ValidationFailed,
+                $"{field}: укажите конечное значение от 0 до 100 процентов включительно.");
+    }
+
     private static void ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))

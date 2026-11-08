@@ -80,11 +80,12 @@ test('BUG-01/11: migrate a previous schema with existing rows, repeat migration,
   ef('database', 'update', '20261018094542_EditReferences', ...efArgs, '--connection', connection('ApiUpgrade'));
   sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants", to_jsonb(v) || '{"VariantId":101,"VariantName":"legacy-before-upgrade"}'::jsonb)).* FROM "CalcVariants" v WHERE "VariantId"=-1;`, 'ApiUpgrade');
   ef('database', 'update', ...efArgs, '--connection', connection('ApiUpgrade'));
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiUpgrade'), '3');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "SlagSContent"=0;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiUpgrade'), '5');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SlagSContent"=0;', 'ApiUpgrade'), '3');
   ef('database', 'update', ...efArgs, '--connection', connection('ApiUpgrade'));
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL AND "SaveTime" IS NOT NULL;', 'ApiUpgrade'), '2');
   ef('migrations', 'has-pending-model-changes', ...efArgs);
 });
 

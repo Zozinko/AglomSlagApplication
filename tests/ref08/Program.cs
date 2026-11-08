@@ -30,7 +30,9 @@ var created=false;
 try{
  await using(var c=new NpgsqlConnection(admin.ConnectionString)){await c.OpenAsync();await using var q=new NpgsqlCommand($"CREATE DATABASE \"{database}\"",c);await q.ExecuteNonQueryAsync();created=true;}
  await using(var db=Db())await db.Database.MigrateAsync();
- Check(await Sql("SELECT string_agg(\"Revision\"::text,',' ORDER BY \"VariantId\") FROM \"CalcVariants\";")=="1,1","migration assigns revision 1 to both existing demo rows");
+ Check(await Sql("SELECT string_agg(\"Revision\"::text,',' ORDER BY \"VariantId\") FROM \"CalcVariants\" WHERE \"VariantId\" IN (-1,-2);")=="1,1","migration assigns revision 1 to both existing demo rows");
+ Check(await Sql("SELECT string_agg(\"Revision\"::text,',' ORDER BY \"VariantId\") FROM \"CalcVariants\" WHERE \"VariantId\" IN (-101,-102);")=="1,1","full demo rows start at revision 1");
+ Check(await Sql("SELECT count(*) FROM \"CalcVariants\";")=="4","clean migration contains exactly two legacy and two full demo rows");
  foreach(var mode in new[]{"sync","sync-true","sync-false","async","async-true","async-false"}){
   int id;
   await using(var db=Db()){var row=Variant();row.Revision=999;db.Add(row);await Save(db,mode);id=db.Entry(row).Property(x=>x.VariantId).CurrentValue;}
