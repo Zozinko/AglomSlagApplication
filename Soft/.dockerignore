@@ -3,6 +3,10 @@
 **/.vs
 **/.vscode
 **/node_modules
+Frontend/.next
+Frontend/out
+Frontend/test-results
+Frontend/next-env.d.ts
 **/.git
 **/.idea
 *.md
