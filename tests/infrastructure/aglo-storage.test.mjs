@@ -57,10 +57,13 @@ test('AGLO-01/05, FE-DEMO-01: ordinary migrator and PostgreSQL restart preserve 
     migrate();
     for (const db of ['SlagMode', 'Auth']) assert.equal(sql('SELECT value FROM upgrade_marker', db), 'preserve-me');
     assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL AND "SaveTime" IS NOT NULL', 'SlagMode'), '2');
-    // Preserve both legacy edits and a full demo edit across the actual entrypoint
-    // and durable PostgreSQL restart; the EF harness tests the earlier-schema upgrade.
-    sql(`UPDATE "CalcVariants" SET "VariantName"='legacy changed before restart' WHERE "VariantId"=-1;
+    assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId"=-1', 'SlagMode'), '0');
+    // Preserve edits to the remaining legacy demo and the full demo across restart.
+    sql(`UPDATE "CalcVariants" SET "VariantName"='legacy changed before restart' WHERE "VariantId"=-2;
       UPDATE "CalcVariants" SET "VariantName"='full demo changed before restart' WHERE "VariantId"=-101;`, 'SlagMode');
+    assert.equal(sql(`SELECT count(*) FROM "CalcVariants" WHERE
+      ("VariantId"=-2 AND "VariantName"='legacy changed before restart') OR
+      ("VariantId"=-101 AND "VariantName"='full demo changed before restart');`, 'SlagMode'), '2');
     const slagRoot = Number(sql(`INSERT INTO "CalcVariants"
       SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||jsonb_build_object(
         'VariantId',nextval(pg_get_serial_sequence('"CalcVariants"','VariantId')),

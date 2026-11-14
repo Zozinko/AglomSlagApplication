@@ -87,39 +87,6 @@ namespace DBStructure.DbContexts
             modelBuilder.Entity<CalcVariant>().HasData(
                 new
                 {
-                    VariantId = -1,
-                    UserId = -1,
-                    BfId = -1,
-                    CalcDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-                    SaveTime = (DateTime?)null,
-                    VariantName = "-1st variant",
-                    IsImport = false,
-                    // Coke
-                    CokeConsumption = 419.8f,
-                    CokeSContent = 0.428f,
-                    CokeAshAmount = 12.7f,
-                    CokeAshCaOContent = 7.8f,
-                    CokeAshSiO2Content = 48.1f,
-                    CokeAshAl2O3Content = 24.6f,
-                    CokeAshMgOContent = 2f,
-                    // Slag
-                    SlagSContent = 0f,
-                    SlagCaOContent = 40.9f,
-                    SlagSiO2Content = 36.56f,
-                    SlagTiO2Content = 0.01f,
-                    SlagAl2O3Content = 24.6f,
-                    SlagMgOContent = 2f,
-                    // Castiron
-                    CiTemperature = 1450f,
-                    CiSiContent = 0.512f,
-                    CiSContent = 0.016f,
-                    CiMnContent = 0.2f,
-                    CiCContent = 4.702f,
-                    CiTiContent = 0f,
-                    CiCrContent = 0f
-                },
-                new
-                {
                     VariantId = -2,
                     UserId = -2,
                     BfId = -1,
@@ -151,16 +118,6 @@ namespace DBStructure.DbContexts
                     CiTiContent = 0f,
                     CiCrContent = 0f
                 }
-            );
-
-            // 4. Компоненты в варианте расчета
-            modelBuilder.Entity<ComponentVariant>().HasData(
-                new { VariantId = -1, ComponentId = -1, ComponentName = "агломерат а/ф № 2 и 3", Consumption = 441.5f, FeContent = 58.5f, SiO2Content = 5.88f, Al2O3Content = 1.75f, CaOContent = 8.72f, MgOContent = 1.63f, SContent = 0.028f, MnOContent = 0.19f, TiO2Content = 0.24f },
-                new { VariantId = -1, ComponentId = -2, ComponentName = "агломерат а/ф № 4", Consumption = 485.9f, FeContent = 58.3f, SiO2Content = 5.95f, Al2O3Content = 1.76f, CaOContent = 8.86f, MgOContent = 1.64f, SContent = 0.028f, MnOContent = 0.19f, TiO2Content = 0.24f },
-                new { VariantId = -1, ComponentId = -3, ComponentName = "окатыши ССГПО", Consumption = 568.7f, FeContent = 62.6f, SiO2Content = 3.7f, Al2O3Content = 1.21f, CaOContent = 4.02f, MgOContent = 0.99f, SContent = 0.067f, MnOContent = 0.16f, TiO2Content = 0.32f },
-                new { VariantId = -1, ComponentId = -4, ComponentName = "ЛебГОК", Consumption = 54.7f, FeContent = 65.7f, SiO2Content = 5.17f, Al2O3Content = 0.25f, CaOContent = 0.4f, MgOContent = 0.22f, SContent = 0.01f, MnOContent = 0.05f, TiO2Content = 0f },
-                new { VariantId = -1, ComponentId = -5, ComponentName = "КачГОК", Consumption = 54.1f, FeContent = 60.4f, SiO2Content = 4.36f, Al2O3Content = 2.59f, CaOContent = 1.28f, MgOContent = 2.9f, SContent = 0.02f, MnOContent = 0.23f, TiO2Content = 2.66f },
-                new { VariantId = -1, ComponentId = -6, ComponentName = "МихГОК", Consumption = 48.5f, FeContent = 63.3f, SiO2Content = 7.25f, Al2O3Content = 0.23f, CaOContent = 1.49f, MgOContent = 0.25f, SContent = 0.01f, MnOContent = 0.04f, TiO2Content = 0f }
             );
             #endregion
         }

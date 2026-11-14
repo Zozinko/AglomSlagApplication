@@ -58,7 +58,11 @@ test('FE-DEMO-01: both full SlagMode demo roots calculate BASE against independe
     assert.deepEqual(canonical.deltas, []);
     assert.deepEqual(await read(id, token), before, 'Calculation must not write input, result or revision');
     const rows = await allVariantItems({}, token);
-    assert.ok(rows.findIndex(x => x.variantId === id) < rows.findIndex(x => x.variantId === owner), 'New complete demo precedes legacy seed');
+    const demoIndex = rows.findIndex(x => x.variantId === id);
+    assert.ok(demoIndex >= 0, 'Complete demo is listed');
+    assert.ok(!rows.some(x => x.variantId === -1), 'Retired demo is absent from the list');
+    if (token === admin)
+      assert.ok(rows.findIndex(x => x.variantId === -2) > demoIndex, 'Complete demo precedes the retained legacy demo');
   }
   assert.equal(await read(-102, user), null);
   assert.deepEqual((await allVariantItems({}, user)).filter(x => x.variantId <= -100).map(x => [x.variantId, x.userId]), [[-101, -1]]);

@@ -32,7 +32,7 @@ async function ready(endpoint = process.env.GRAPHQL_TEST_URL) {
 
 test('BUG-01: SQL timestamp, unknown legacy time, stable reads, update and API restart', async t => {
   assert.equal(sql(`SELECT data_type || ':' || is_nullable FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='SaveTime';`), 'timestamp with time zone:YES');
-  assert.equal(sql('SELECT "SaveTime" IS NULL FROM "CalcVariants" WHERE "VariantId"=-1;'), 't');
+  assert.equal(sql('SELECT "SaveTime" IS NULL FROM "CalcVariants" WHERE "VariantId"=-2;'), 't');
   const f = fixture(t);
   const furnace = await f.furnace();
   const before = Date.now();
@@ -80,11 +80,11 @@ test('BUG-01/11: migrate a previous schema with existing rows, repeat migration,
   ef('database', 'update', '20261018094542_EditReferences', ...efArgs, '--connection', connection('ApiUpgrade'));
   sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants", to_jsonb(v) || '{"VariantId":101,"VariantName":"legacy-before-upgrade"}'::jsonb)).* FROM "CalcVariants" v WHERE "VariantId"=-1;`, 'ApiUpgrade');
   ef('database', 'update', ...efArgs, '--connection', connection('ApiUpgrade'));
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiUpgrade'), '5');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SlagSContent"=0;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiUpgrade'), '4');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '2');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-2,101) AND "SlagSContent"=0;', 'ApiUpgrade'), '2');
   ef('database', 'update', ...efArgs, '--connection', connection('ApiUpgrade'));
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-2,101) AND "SaveTime" IS NULL;', 'ApiUpgrade'), '2');
   assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL AND "SaveTime" IS NOT NULL;', 'ApiUpgrade'), '2');
   ef('migrations', 'has-pending-model-changes', ...efArgs);
 });

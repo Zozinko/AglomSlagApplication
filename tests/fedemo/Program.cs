@@ -13,7 +13,10 @@ var connection = new NpgsqlConnectionStringBuilder
     Host = Required("DB_HOST"), Port = int.Parse(Required("DB_PORT")),
     Username = Required("DB_USER"), Password = Required("DB_PASSWORD"), Pooling = false
 };
-var databases = new[] { "FullDemoClean_" + Guid.NewGuid().ToString("N"), "FullDemoUpgrade_" + Guid.NewGuid().ToString("N") };
+var clean = "FullDemoClean_" + Guid.NewGuid().ToString("N");
+var upgrade = "FullDemoUpgrade_" + Guid.NewGuid().ToString("N");
+var orphan = "FullDemoOrphan_" + Guid.NewGuid().ToString("N");
+var databases = new[] { clean, upgrade, orphan };
 using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/reference-golden.json")));
 var reference = golden.RootElement.GetProperty("cases").EnumerateArray().Single(x => x.GetProperty("caseId").GetString() == "historical-json/unchanged");
 var date = new DateTime(2026, 11, 8, 0, 0, 0, DateTimeKind.Utc);
@@ -22,30 +25,55 @@ try
 {
     foreach (var database in databases)
     {
-        if (database == databases[1])
+        if (database != clean)
         {
             await using var old = Context(database);
-            await old.GetService<IMigrator>().MigrateAsync("20261102135723_ImportHistoryAndCalculation");
+            var legacyMigration = database == upgrade
+                ? "20261102135723_ImportHistoryAndCalculation"
+                : "20261108110000_SeedFullSlagModeDemo";
+            await old.GetService<IMigrator>().MigrateAsync(legacyMigration);
             var root = Row("custom root"); old.Add(root); await old.SaveChangesAsync();
             Check(root.VariantId > 0, "Positive generated ID before upgrade");
             var child = Row("custom child", root.VariantId);
             var imported = Row("immutable imported original"); imported.IsImport = true;
             old.AddRange(child, imported); await old.SaveChangesAsync();
             root.VariantName = "custom root revision 2"; await old.SaveChangesAsync();
-            foreach (var legacy in await old.CalcVariants.Where(x => x.VariantId < 0).ToListAsync())
+            foreach (var legacy in await old.CalcVariants.Where(x => x.VariantId == -1 || x.VariantId == -2).ToListAsync())
             {
                 legacy.VariantName = "user changed legacy " + legacy.VariantId;
                 legacy.SnapshotJson = input;
             }
             await old.SaveChangesAsync();
             Check(await old.VariantHistories.CountAsync() == 3, "Existing history fixture");
+            Check(await old.ComponentVariants.CountAsync(x => x.VariantId == -1) == 6, "Legacy demo component fixture");
+            if (database == upgrade)
+            {
+                var legacyChild = Row("direct child of the retired demo", -1);
+                old.Add(legacyChild); await old.SaveChangesAsync();
+                old.Add(Row("grandchild of the retired demo", legacyChild.VariantId));
+                await old.SaveChangesAsync();
+                legacyChild.VariantName = "direct child revision 2";
+                await old.SaveChangesAsync();
+                Check(await old.VariantHistories.AnyAsync(x => x.VariantId == legacyChild.VariantId), "Retained descendant history fixture");
+            }
+            else
+            {
+                old.Remove(await old.CalcVariants.SingleAsync(x => x.VariantId == -1));
+                await old.SaveChangesAsync();
+                Check(!await old.CalcVariants.AnyAsync(x => x.VariantId == -1) &&
+                    await old.VariantHistories.CountAsync(x => x.VariantId == -1) == 2, "Orphan legacy history fixture");
+            }
         }
-        string? previous = database == databases[1] ? await Snapshot(database, excludeDemos: true) : null;
+        var expected = database == clean ? null : await Snapshot(database, retainedOnly: true, detachRetiredParent: true);
         await using (var db = Context(database))
         {
             Check(!db.Database.HasPendingModelChanges(), "EF model differs from migration snapshot");
             await db.Database.MigrateAsync();
-            Check((await db.Database.GetAppliedMigrationsAsync()).Last() == "20261108110000_SeedFullSlagModeDemo", "Latest migration missing");
+            Check((await db.Database.GetAppliedMigrationsAsync()).Last() == "20261114073000_RemoveLegacySlagModeDemo", "Latest migration missing");
+            Check(!await db.CalcVariants.AnyAsync(x => x.VariantId == -1 || x.ParentId == -1), "Legacy demo or parent link survived migration");
+            Check(!await db.ComponentVariants.AnyAsync(x => x.VariantId == -1), "Retired demo components survived migration");
+            Check(!await db.VariantHistories.AnyAsync(x => x.VariantId == -1), "Retired demo history survived migration");
+            Check(await db.CalcVariants.AnyAsync(x => x.VariantId == -2 && x.UserId == -2), "Other legacy demo was lost");
             var rows = await db.CalcVariants.Where(x => x.VariantId <= -100).OrderByDescending(x => x.VariantId).ToListAsync();
             Check(rows.Count == 2 && rows[0].VariantId == -101 && rows[0].UserId == -1 && rows[1].VariantId == -102 && rows[1].UserId == -2, "Demo IDs/owners differ");
             foreach (var row in rows)
@@ -69,7 +97,7 @@ try
                 Check(!await db.ComponentVariants.AnyAsync(x => x.VariantId == row.VariantId), "Snapshot materials unexpectedly linked to legacy components");
             }
         }
-        if (previous != null) Check(previous == await Snapshot(database, excludeDemos: true), "Upgrade changed legacy, custom, imported or historical snapshots");
+        if (expected != null) Check(expected == await Snapshot(database, retainedOnly: true), "Upgrade changed retained rows, snapshots, components, history or descendant links");
         await using (var db = Context(database))
         {
             var custom = Row("positive ID after seed"); db.Add(custom); await db.SaveChangesAsync();
@@ -89,7 +117,7 @@ try
         catch (PostgresException exception) when (exception.SqlState == "22P02") { }
         Check(beforeRepeat == await Snapshot(database), "Rejected JSON write changed data");
     }
-    Console.WriteLine("FE-DEMO-01 storage passed: clean/upgrade migration, independent golden inputs/settings, timestamps, owners, legacy/custom/import/history preservation, positive IDs, repeat migration and JSON storage.");
+    Console.WriteLine("FE-DEMO-01 / BE-LEGACY-DEMO-01 storage passed: clean/upgrade migration, legacy demo and orphan history removal, retained descendants and history, independent golden inputs/settings, timestamps, owners, positive IDs, repeat migration and JSON storage.");
 }
 finally
 {
@@ -105,14 +133,17 @@ CalcVariant Row(string name, int? parent = null) => new()
     ComponentVariants = [new() { ComponentId = -1, ComponentName = "independent saved composition", Consumption = 100, FeContent = 50 }]
 };
 async Task Execute(string database, string sql) { await using var db = new NpgsqlConnection(Connection(database)); await db.OpenAsync(); await using var command = new NpgsqlCommand(sql, db); await command.ExecuteNonQueryAsync(); }
-async Task<string?> Snapshot(string database, bool excludeDemos = false)
+async Task<string?> Snapshot(string database, bool retainedOnly = false, bool detachRetiredParent = false)
 {
     await using var db = new NpgsqlConnection(Connection(database)); await db.OpenAsync();
+    var variant = detachRetiredParent
+        ? """CASE WHEN v."ParentId" = -1 THEN to_jsonb(v) || '{"ParentId":null}'::jsonb ELSE to_jsonb(v) END"""
+        : "to_jsonb(v)";
     await using var command = new NpgsqlCommand($"""
         SELECT jsonb_build_object(
-        'variants',(SELECT jsonb_agg(to_jsonb(v) ORDER BY "VariantId") FROM "CalcVariants" v {(excludeDemos ? "WHERE \"VariantId\" NOT IN (-101,-102)" : "")}),
-        'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c),
-        'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h),
+        'variants',(SELECT jsonb_agg({variant} ORDER BY "VariantId") FROM "CalcVariants" v {(retainedOnly ? "WHERE \"VariantId\" NOT IN (-1,-101,-102)" : "")}),
+        'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c {(retainedOnly ? "WHERE \"VariantId\" <> -1" : "")}),
+        'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h {(retainedOnly ? "WHERE \"VariantId\" <> -1" : "")}),
         'guides',(SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g))::text
         """, db);
     return (await command.ExecuteScalarAsync())?.ToString();

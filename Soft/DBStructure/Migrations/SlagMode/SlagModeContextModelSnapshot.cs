@@ -164,35 +164,6 @@ namespace DBStructure.Migrations.SlagMode
                     b.HasData(
                         new
                         {
-                            VariantId = -1,
-                            BfId = -1,
-                            CalcDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CiCContent = 4.702f,
-                            CiCrContent = 0f,
-                            CiMnContent = 0.2f,
-                            CiSContent = 0.016f,
-                            CiSiContent = 0.512f,
-                            CiTemperature = 1450f,
-                            CiTiContent = 0f,
-                            CokeAshAl2O3Content = 24.6f,
-                            CokeAshAmount = 12.7f,
-                            CokeAshCaOContent = 7.8f,
-                            CokeAshMgOContent = 2f,
-                            CokeAshSiO2Content = 48.1f,
-                            CokeConsumption = 419.8f,
-                            CokeSContent = 0.428f,
-                            IsImport = false,
-                            SlagAl2O3Content = 24.6f,
-                            SlagCaOContent = 40.9f,
-                            SlagMgOContent = 2f,
-                            SlagSContent = 0f,
-                            SlagSiO2Content = 36.56f,
-                            SlagTiO2Content = 0.01f,
-                            UserId = -1,
-                            VariantName = "-1st variant"
-                        },
-                        new
-                        {
                             VariantId = -2,
                             BfId = -1,
                             CalcDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -426,98 +397,6 @@ namespace DBStructure.Migrations.SlagMode
                     b.HasIndex("ComponentId");
 
                     b.ToTable("ComponentVariants");
-
-                    b.HasData(
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -1,
-                            Al2O3Content = 1.75f,
-                            CaOContent = 8.72f,
-                            ComponentName = "агломерат а/ф № 2 и 3",
-                            Consumption = 441.5f,
-                            FeContent = 58.5f,
-                            MgOContent = 1.63f,
-                            MnOContent = 0.19f,
-                            SContent = 0.028f,
-                            SiO2Content = 5.88f,
-                            TiO2Content = 0.24f
-                        },
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -2,
-                            Al2O3Content = 1.76f,
-                            CaOContent = 8.86f,
-                            ComponentName = "агломерат а/ф № 4",
-                            Consumption = 485.9f,
-                            FeContent = 58.3f,
-                            MgOContent = 1.64f,
-                            MnOContent = 0.19f,
-                            SContent = 0.028f,
-                            SiO2Content = 5.95f,
-                            TiO2Content = 0.24f
-                        },
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -3,
-                            Al2O3Content = 1.21f,
-                            CaOContent = 4.02f,
-                            ComponentName = "окатыши ССГПО",
-                            Consumption = 568.7f,
-                            FeContent = 62.6f,
-                            MgOContent = 0.99f,
-                            MnOContent = 0.16f,
-                            SContent = 0.067f,
-                            SiO2Content = 3.7f,
-                            TiO2Content = 0.32f
-                        },
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -4,
-                            Al2O3Content = 0.25f,
-                            CaOContent = 0.4f,
-                            ComponentName = "ЛебГОК",
-                            Consumption = 54.7f,
-                            FeContent = 65.7f,
-                            MgOContent = 0.22f,
-                            MnOContent = 0.05f,
-                            SContent = 0.01f,
-                            SiO2Content = 5.17f,
-                            TiO2Content = 0f
-                        },
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -5,
-                            Al2O3Content = 2.59f,
-                            CaOContent = 1.28f,
-                            ComponentName = "КачГОК",
-                            Consumption = 54.1f,
-                            FeContent = 60.4f,
-                            MgOContent = 2.9f,
-                            MnOContent = 0.23f,
-                            SContent = 0.02f,
-                            SiO2Content = 4.36f,
-                            TiO2Content = 2.66f
-                        },
-                        new
-                        {
-                            VariantId = -1,
-                            ComponentId = -6,
-                            Al2O3Content = 0.23f,
-                            CaOContent = 1.49f,
-                            ComponentName = "МихГОК",
-                            Consumption = 48.5f,
-                            FeContent = 63.3f,
-                            MgOContent = 0.25f,
-                            MnOContent = 0.04f,
-                            SContent = 0.01f,
-                            SiO2Content = 7.25f,
-                            TiO2Content = 0f
-                        });
                 });
 
             modelBuilder.Entity("DBStructure.Entities.SlagMode.ImportBatch", b =>

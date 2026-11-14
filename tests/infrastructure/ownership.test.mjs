@@ -122,7 +122,7 @@ test('OWN-01: migrated owner columns/indexes and fixed demo identities agree acr
     assert.ok(owners.length);
     for (const owner of owners) assert.ok(known.has(owner), `${table} owner ${owner} absent in Auth`);
   }
-  assert.equal(sql('SELECT "UserId" FROM "CalcVariants" WHERE "VariantId"=-1;'), '-1');
+  assert.equal(sql('SELECT "UserId" FROM "CalcVariants" WHERE "VariantId"=-101;'), '-1');
   assert.equal(sql('SELECT "UserId" FROM "CalcVariants" WHERE "VariantId"=-2;'), '-2');
   const before = sql('SELECT "UserId"::text || \'|\' || "PasswordHash" FROM "Users" WHERE "UserId" IN (-1,-2) ORDER BY "UserId";', 'Auth');
   docker('run', '--rm', '--no-deps', '-e', 'DEMO_USER_PASSWORD=ChangedCredentialMustNotReset1!', '-e', 'DEMO_ADMIN_PASSWORD=ChangedCredentialMustNotReset2!', 'api', '--bootstrap-demo');
@@ -139,14 +139,14 @@ test('OWN-01: legacy PostgreSQL upgrade backfills trustworthy owners without a p
   sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||'{"VariantId":101,"VariantName":"legacy-unowned"}'::jsonb)).* FROM "CalcVariants" v WHERE "VariantId"=-1; UPDATE "ComponentsGuide" SET "UserId"=12345;`, 'ApiOwnershipUpgrade');
   docker('run', '--rm', '--no-deps', '--entrypoint', 'dotnet', 'migrator', 'ef', 'database', 'update', ...args);
   assert.equal(sql('SELECT "UserId" FROM "CalcVariants" WHERE "VariantId"=101;', 'ApiOwnershipUpgrade'), '-1');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '5');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101);', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '4');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-2,101);', 'ApiOwnershipUpgrade'), '2');
   assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE ("VariantId"=-101 AND "UserId"=-1) OR ("VariantId"=-102 AND "UserId"=-2);', 'ApiOwnershipUpgrade'), '2');
   assert.equal(sql('SELECT COUNT(*) FROM "ComponentsGuide" WHERE "UserId"<>-1;', 'ApiOwnershipUpgrade'), '0');
   assert.equal(sql(`SELECT column_default IS NULL FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='UserId';`, 'ApiOwnershipUpgrade'), 't');
   docker('run', '--rm', '--no-deps', '--entrypoint', 'dotnet', 'migrator', 'ef', 'database', 'update', ...args);
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '5');
-  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-1,-2,101);', 'ApiOwnershipUpgrade'), '3');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants";', 'ApiOwnershipUpgrade'), '4');
+  assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE "VariantId" IN (-2,101);', 'ApiOwnershipUpgrade'), '2');
   assert.equal(sql('SELECT COUNT(*) FROM "CalcVariants" WHERE ("VariantId"=-101 AND "UserId"=-1) OR ("VariantId"=-102 AND "UserId"=-2);', 'ApiOwnershipUpgrade'), '2');
 });
 

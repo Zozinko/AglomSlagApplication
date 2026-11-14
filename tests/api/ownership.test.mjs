@@ -67,6 +67,13 @@ test('OWN-01: two roles, server-assigned owners and SQL-filtered nested collecti
     const details = await Promise.all(data.calcVariants.map(async row => (await success(byId, { id: row.variantId }, tokens[role])).calcVariantById));
     const components = details.flatMap(row => row.componentVariants);
     const furnaceRows = await allVariantItems({ bfId: furnace.bfId }, tokens[role]);
+    assert.ok(data.calcVariants.some(x => x.variantId === -101 && x.userId === -1));
+    assert.ok(!data.calcVariants.some(x => x.variantId === -1));
+    const removed = await success(`query {
+      calcVariantById(variantId: -1) { variantId }
+      variantHistory(variantId: -1) { revision }
+    }`, {}, tokens[role]);
+    assert.deepEqual(removed, { calcVariantById: null, variantHistory: [] });
     if (role === 'user') {
       assert.ok(data.calcVariants.every(x => x.userId === -1));
       assert.ok(data.componentGuides.every(x => x.userId === -1));
@@ -78,7 +85,6 @@ test('OWN-01: two roles, server-assigned owners and SQL-filtered nested collecti
     } else {
       assert.ok(data.calcVariants.some(x => x.variantId === variants.user.variantId));
       assert.ok(data.calcVariants.some(x => x.variantId === variants.admin.variantId));
-      assert.ok(data.calcVariants.some(x => x.variantId === -1 && x.userId === -1));
       assert.ok(data.calcVariants.some(x => x.variantId === -2 && x.userId === -2));
     }
   }

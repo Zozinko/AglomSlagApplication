@@ -35,7 +35,7 @@ test('saveTime is a stable UTC creation timestamp across contexts and updates; h
   const updated = (await operation('UpdateCalcVariant', { variantId: created.variantId, input, components: [] })).updateCalcVariant;
   assert.equal(updated.saveTime, created.saveTime);
   assert.equal((await success(variantQuery, { id: created.variantId })).calcVariantById.saveTime, created.saveTime);
-  const seed = (await success(variantQuery, { id: -1 })).calcVariantById;
+  const seed = (await success(variantQuery, { id: -2 })).calcVariantById;
   assert.ok(seed);
   assert.equal(seed.saveTime, null);
 });
@@ -140,6 +140,6 @@ test('stored slag sulfur round-trips nonzero values and omitted input preserves 
   assert.ok(Math.abs(result.updateCalcVariant.slagSContent - 0.425) < 1e-6);
   assert.equal(result.updateCalcVariant.saveTime, created.saveTime);
   assert.ok(Math.abs((await read(created.variantId)).slagSContent - 0.425) < 1e-6);
-  const seed = await read(-1);
+  const seed = await read(-2);
   assert.equal(seed.slagSContent, 0);
 });

@@ -38,7 +38,7 @@ test('API-01/OWN-01: every filter combination, UTC endpoints and SQL totals/pagi
       'BfId',CASE WHEN i%2=0 THEN ${furnace.bfId} ELSE ${other.bfId} END,
       'CalcDate',to_char('2026-01-01T00:00:00Z'::timestamptz+(i/3)*interval '1 day','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'IsImport',i%2=0,'ParentId',NULL,'SnapshotJson',NULL,'CalculationJson',NULL,'Revision',1))).*
-    FROM "CalcVariants" v CROSS JOIN generate_series(0,32) i WHERE v."VariantId"=-1;`);
+    FROM "CalcVariants" v CROSS JOIN generate_series(0,32) i WHERE v."VariantId"=-2;`);
   const fixtures = JSON.parse(sql(`SELECT jsonb_agg(jsonb_build_object('id',"VariantId",'owner',"UserId",'bf',"BfId",'date',"CalcDate",'import',"IsImport"))::text FROM "CalcVariants" WHERE "VariantName" LIKE '${label}%';`));
   assert.equal(fixtures.length, 33);
   const filters = [
