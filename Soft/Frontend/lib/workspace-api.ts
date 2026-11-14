@@ -1,3 +1,4 @@
+import type { Preset, SlagCalculation, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
 import { createApi as createLegacyApi } from '../../AglomSlagServer/wwwroot/api.js';
 
 export type SessionIdentity = {
@@ -44,7 +45,12 @@ export interface WorkspaceApi {
   onReset(listener: () => void): () => void;
   login(email: string, password: string): Promise<SessionIdentity>;
   logout(): Promise<void>;
+  request(path: string, options?: { method?: string; body?: unknown; headers?: HeadersInit }): Promise<unknown>;
   furnaces(): Promise<Furnace[]>;
+  preset(): Promise<Preset>;
+  calculate(snapshot: SlagSnapshot): Promise<SlagCalculation>;
+  save(id: number, input: SlagSaveInput & { userId: number }, expectedVersion: number): Promise<SlagVariant | null>;
+  delete(id: number, expectedVersion: number): Promise<boolean>;
   listVariants(query: VariantQueryFilters & { page: number; pageSize: number }): Promise<VariantPage>;
 }
 

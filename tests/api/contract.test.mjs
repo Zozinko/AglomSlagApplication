@@ -12,7 +12,7 @@ const EXPECTED_ROOT_FIELDS = {
   mutation: [
     'calculateAglom', 'calculateSlagMode', 'addBlastFurnace', 'updateBlastFurnace',
     'deleteBlastFurnace', 'addComponentGuide', 'updateComponentGuide',
-    'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant',
+    'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant', 'createManualBaseVariant',
     'login', 'logout', 'changePassword', 'calculatePeriodPair',
     'saveAglomMaterial', 'saveAglomCalculation', 'renameAglomCalculation', 'deleteAglomCalculation',
   ],

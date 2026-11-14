@@ -151,6 +151,7 @@ $savedAglo = (.\requests\Invoke-GraphQL.ps1 -Operation SaveAglomCalculation -Acc
 | [AddCalcVariant](operations/AddCalcVariant.graphql) | input:CalcVariantInput!, components:[ComponentVariantInput!] | сервер назначает текущего владельца; input.userId игнорируется |
 | [UpdateCalcVariant](operations/UpdateCalcVariant.graphql) | variantId, expectedVersion, input, components | полностью заменяет поля доступного обычного варианта, владелец/время создания сохраняются; чужой/отсутствующий → null |
 | [CreateProjectVariant](operations/CreateProjectVariant.graphql) | sourceVariantId, name | создаёт независимый проект; ParentId — непосредственный источник, frozen baseline наследуется |
+| [CreateManualBaseVariant](operations/CreateManualBaseVariant.graphql) | sourceVariantId, expectedSourceVersion, name | создаёт редактируемую базовую копию импортного периода с привязкой к оригиналу |
 | [DeleteCalcVariant](operations/DeleteCalcVariant.graphql) | variantId, expectedVersion | чужой/отсутствующий → false, состав удаляется каскадно, родитель с детьми → REFERENCE_CONFLICT |
 
 Ссылки на componentId должны быть доступны пользователю, иначе `FORBIDDEN`; отсутствующая печь → `REFERENCE_NOT_FOUND`. Компоненты уникальны внутри варианта. `components:[]` допустим для хранения/очистки, но непригоден для расчёта. Изменение возвращает актуальную печь, включая смену bfId. Время `saveTime` сохраняется в UTC и стабильно после update/restart; прежние записи с неизвестным временем имеют null, новые полные demo SlagMode — фиксированное время 08.11.2026 UTC.

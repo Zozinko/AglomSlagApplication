@@ -9,6 +9,39 @@ namespace AglomGraphQL.Api.Services;
 
 public partial class SlagModeQueryService
 {
+    public async Task<CalcVariantOutput> CreateManualBaseVariantAsync(int sourceVariantId, string name, int expectedSourceVersion)
+    {
+        ValidateName(name);
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var source = await context.CalcVariants.Include(x => x.BlastFurnace).Include(x => x.ComponentVariants)
+            .SingleOrDefaultAsync(x => x.VariantId == sourceVariantId && (_actor.Admin || x.UserId == _actor.UserId));
+        if (source is null) throw new ApiException(PublicErrorCodes.ReferenceNotFound, "Исходный вариант не найден или недоступен.");
+        if (!source.IsImport) throw VariantSnapshots.Error("Ручная копия создаётся от импортного оригинала.");
+        RequireExpectedVersion(source, expectedSourceVersion);
+
+        var snapshot = source.SnapshotJson is null ? LegacySnapshot(source) : VariantSnapshots.Read(source.SnapshotJson);
+        if (snapshot.PeriodKind != PeriodKind.Base) throw VariantSnapshots.Error("Ручная копия создаётся от базового периода.");
+        snapshot.Source.Kind = "manual";
+        snapshot.Source.SourceVariantId = sourceVariantId;
+        snapshot.Source.SourceRevision = source.Revision;
+        snapshot.Source.ComparisonBaseVariantId = null;
+        snapshot.Source.ComparisonBaseRevision = null;
+        VariantSnapshots.Validate(snapshot);
+
+        var variant = new CalcVariant
+        {
+            VariantName = name, UserId = _actor.UserId, BfId = source.BfId, BlastFurnace = source.BlastFurnace, CalcDate = source.CalcDate,
+            SaveTime = DateTime.UtcNow, IsImport = false, ParentId = sourceVariantId,
+            SnapshotJson = VariantSnapshots.Serialize(snapshot), ComponentVariants = []
+        };
+        VariantSnapshots.ProjectLegacyColumns(variant, snapshot);
+        context.CalcVariants.Add(variant);
+        // The source is immutable. SaveChanges inserts the child and checks the parent FK in one write.
+        await context.SaveChangesAsync();
+        return (await SlagModeOutputReader.Variants(context, _actor, variant.VariantId)).Single();
+    }
+
     public async Task<CalcVariantOutput> CreateProjectVariantAsync(int sourceVariantId, string name)
     {
         ValidateName(name);

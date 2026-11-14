@@ -42,8 +42,8 @@ services:
 
   graphql-api:
     build:
-      context: .
-      dockerfile: docker/api/Dockerfile
+      context: ..
+      dockerfile: Soft/docker/api/Dockerfile
     container_name: aglom_graphql_api
     depends_on:
       migrator:
@@ -73,8 +73,8 @@ services:
   bootstrap:
     profiles: [setup]
     build:
-      context: .
-      dockerfile: docker/api/Dockerfile
+      context: ..
+      dockerfile: Soft/docker/api/Dockerfile
     command: [--bootstrap-demo]
     environment:
       <<: *database

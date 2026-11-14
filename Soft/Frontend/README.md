@@ -8,13 +8,13 @@ npm --prefix Soft/Frontend ci
 npm --prefix Soft/Frontend run build
 ```
 
-Результат находится в `Soft/Frontend/out`. Для проверки входа и списка SlagMode
-подключите этот каталог только для чтения как `/app/wwwroot` контейнера API на
-изолированном стенде. Откройте `/` по адресу этого же API. Клиент отправляет
-запросы на `/graphql` с того же адреса.
+Результат находится в `Soft/Frontend/out`. Сборка включает два заполненных
+шаблона импорта из `examples/import`.
 
-Обычный запуск Docker Compose пока обслуживает текущий интерфейс из
-`Soft/AglomSlagServer/wwwroot`.
+Обычная команда Docker Compose сама собирает фронтенд и включает `out` в образ
+ASP.NET как `/app/wwwroot`. Откройте `http://localhost:5000/` после запуска.
+Node.js нужен только во время сборки. Интерфейс, `/graphql` и `/api` используют
+один адрес. Настройки запуска находятся в [инструкции](../../docs/configuration.md).
 
 ## Проверки
 

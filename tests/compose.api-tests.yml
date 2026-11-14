@@ -31,8 +31,8 @@ services:
         condition: service_healthy
   api:
     build:
-      context: ../Soft
-      dockerfile: docker/api/Dockerfile
+      context: ..
+      dockerfile: Soft/docker/api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080

@@ -55,13 +55,19 @@ test('SEC-01: API/migrator build contexts and image metadata contain no local en
   }
 });
 
-test('SEC-01: native host runtime loads Development env file and preserves process overrides', async () => {
+test('SEC-01 / FE-NEXT-01: native Development starts with or without a built frontend', async () => {
   // Host SDK is not needed: copy the published framework-dependent API from the Linux image.
   // Only database/hello are exercised here; mathematical native dependencies stay in Docker.
   const work = mkdtempSync(join(tmpdir(), 'aglom-sec01-'));
   const container = `${project}-host-files`;
   let child;
-  let logs = '';
+  async function stop() {
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once('exit', resolve));
+      child.kill();
+      await exited;
+    }
+  }
   try {
     const image = docker('images', '-q', 'api').trim();
     direct('create', '--name', container, image);
@@ -78,31 +84,59 @@ test('SEC-01: native host runtime loads Development env file and preserves proce
     // A wrong file host is overridden by process environment, while password stays literal.
     writeFileSync(envFile, `DB_HOST='invalid.invalid'\nDB_PORT='${port}'\nDB_USER='postgres'\nDB_PASSWORD='${password}'\n`);
     env.DB_HOST = 'localhost';
-    child = spawn(process.env.API_TEST_DOTNET ?? 'dotnet', [join(work, 'AglomSlagServer.dll'), '--contentRoot', contentRoot, '--urls', 'http://127.0.0.1:0'], { env });
-    child.stdout.on('data', data => { logs += data; });
-    child.stderr.on('data', data => { logs += data; });
-    let endpoint;
-    for (let i = 0; i < 150; i++) {
-      const match = logs.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/);
-      if (match) { endpoint = `${match[1]}/graphql`; break; }
-      if (child.exitCode !== null) break;
-      await delay(100);
+    async function start() {
+      let logs = '';
+      let startupError;
+      child = spawn(process.env.API_TEST_DOTNET ?? 'dotnet', [join(work, 'AglomSlagServer.dll'), '--contentRoot', contentRoot, '--urls', 'http://127.0.0.1:0'], { env });
+      child.on('error', error => { startupError = error; });
+      child.stdout.on('data', data => { logs += data; });
+      child.stderr.on('data', data => { logs += data; });
+      let address;
+      for (let i = 0; i < 150; i++) {
+        address = logs.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+        if (address || startupError || child.exitCode !== null) break;
+        await delay(100);
+      }
+      safe(logs);
+      if (startupError) throw startupError;
+      assert.ok(address, `Native .NET 10 runtime must start using the same loader as Rider profiles: ${logs}`);
+      assert.match(logs, /Database check succeeded for SlagModeContext/);
+      assert.match(logs, /Database check succeeded for AuthContext/);
+      assert.match(logs, /Database check succeeded for AgloContext/);
+      return address;
     }
-    safe(logs);
-    assert.ok(endpoint, `Native .NET 10 runtime must start using the same loader as Rider profiles: ${logs}`);
-    assert.match(logs, /Database check succeeded for SlagModeContext/);
-    assert.match(logs, /Database check succeeded for AuthContext/);
-    assert.match(logs, /Database check succeeded for AgloContext/);
-    const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.API_TEST_ACCESS_TOKEN}` }, body: '{"query":"{ hello blastFurnaces { bfId } }"}' });
-    const body = await response.json();
-    assert.equal(body.errors, undefined);
-    assert.equal(body.data.hello, 'Aglom GraphQL API');
-    assert.ok(body.data.blastFurnaces.length > 0);
+
+    async function assertApi(address) {
+      const response = await fetch(`${address}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.API_TEST_ACCESS_TOKEN}` }, body: '{"query":"{ hello blastFurnaces { bfId } }"}' });
+      const body = await response.json();
+      assert.equal(body.errors, undefined);
+      assert.equal(body.data.hello, 'Aglom GraphQL API');
+      assert.ok(body.data.blastFurnaces.length > 0);
+    }
+
+    const apiOnly = await start();
+    assert.equal((await fetch(`${apiOnly}/`)).status, 404);
+    await assertApi(apiOnly);
+    await stop();
+
+    const frontend = join(work, 'Soft', 'Frontend', 'out');
+    const assetDir = join(frontend, '_next', 'static');
+    const index = '<!doctype html><script src="/_next/static/test.js"></script><h1>Development frontend fixture</h1>';
+    const asset = 'export const fixture = true;';
+    mkdirSync(assetDir, { recursive: true });
+    writeFileSync(join(frontend, 'index.html'), index);
+    writeFileSync(join(assetDir, 'test.js'), asset);
+
+    const withFrontend = await start();
+    const root = await fetch(`${withFrontend}/?section=aglo`);
+    assert.equal(root.status, 200);
+    assert.equal(await root.text(), index);
+    const script = await fetch(`${withFrontend}/_next/static/test.js`);
+    assert.equal(script.status, 200);
+    assert.equal(await script.text(), asset);
+    await assertApi(withFrontend);
   } finally {
-    if (child && child.exitCode === null) {
-      child.kill();
-      await new Promise(resolve => child.once('exit', resolve));
-    }
+    await stop();
     direct('rm', '-f', container);
     rmSync(work, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 # Конфигурация и запуск
 
-Все команды выполняются из корня репозитория. Для обычного запуска нужны Docker с Linux containers и Compose v2. Устанавливать .NET и PostgreSQL на компьютер не требуется.
+Все команды выполняются из корня репозитория. Для обычного запуска нужны Docker с Linux containers и Compose v2. Docker собирает Next.js и ASP.NET, а также запускает PostgreSQL.
 
 ## Быстрый старт: четыре шага
 
@@ -111,6 +111,8 @@ dotnet run --project Soft/AglomSlagServer --launch-profile http
 ```
 
 Адрес: `http://localhost:5093/graphql`. В режиме Development сервер читает тот же `Soft/.env`; другой путь можно задать через `AGLOMSLAG_ENV_FILE`. Для создания демонстрационных аккаунтов вне Compose нужно `DEMO_BOOTSTRAP=true`. В режиме Production настройки передаются через окружение процесса.
+
+Для запуска интерфейса из IDE сначала выполните [локальную сборку Next.js](../Soft/Frontend/README.md). ASP.NET раздаёт готовый `Soft/Frontend/out` по `http://localhost:5093/`, когда в каталоге есть `index.html`.
 
 ## Если настройки не применяются
 

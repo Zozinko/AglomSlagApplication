@@ -1,0 +1,340 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const origin = 'http://aglo.test';
+const engineer = { userId: 12, userName: 'Инженер', userEmail: 'engineer@example.test', admin: false };
+const admin = { userId: 7, userName: 'Администратор', userEmail: 'admin@example.test', admin: true };
+const flux = { caO: 42, siO2: 1.3, al2O3: 0.6, mgO: 1.1 };
+const input = {
+  compositionOfCokeAsh: { fe: 4, ...flux, p: 0.18 },
+  compositionOfCoke: { consumption: 20, percentAsh: 12, percentSulfur: 0.35, percentVolatiles: 2 },
+  fluxAdditions: { limestone: flux, dolomite: { ...flux, caO: 27, mgO: 20 } },
+  aglomParameters: { basicity: 1.87, feOinAgl: 11, fluxType: 'DOLOMITE' },
+  chargeComponents: [{ name: 'Руда', weight: 100, wet: 8, pmpp: 3, fe: 52, feO: 9, ...flux, tiO2: 0.2, s: 0.04, p: 0.05, cr: 0, zn: 0, mnO: 0.42 }]
+};
+const result = {
+  message: 'Расчёт выполнен', calculationReceipt: 'test-receipt', totalCharge: 100,
+  totalFe: 52, totalS: 0.04, totalP: 0.05, totalFeO: 9, totalFe2O3: 60, totalCaO: 10,
+  totalSiO2: 5, totalAl2O3: 0.6, totalMgO: 1.1, totalMnO: 0.42, totalTiO2: 0.2,
+  totalZn: 0, totalPMPP: 3, caOSiO2: 2, totalOxides: 82,
+  components: [{ componentName: 'Итог', reportComponentOfCharge: 100, reportFe: 52, reportS: 0.04,
+    reportP: 0.05, reportFeO: 9, reportFe2O3: 60, reportCaO: 10, reportSiO2: 5,
+    reportAl2O3: 0.6, reportMgO: 1.1, reportMnO: 0.42, reportTiO2: 0.2,
+    reportZn: 0, reportPMPP: 3, reportCaO_SiO2: 2, reportOxideSum: 82 }]
+};
+const composition = { feContent: 52, siO2Content: 5, al2O3Content: 0.6, caOContent: 10,
+  mgOContent: 1.1, sContent: 0.04, mnOContent: 0.42, tiO2Content: 0.2 };
+const material = { componentId: 8, userId: engineer.userId, componentName: 'Тестовый итог', ...composition };
+
+function row(id, name, parentId = null, userId = engineer.userId) {
+  return { id, name, parentId, userId, createdAt: '2026-01-03T12:00:00Z' };
+}
+
+function data(field, value) { return { data: { [field]: value } }; }
+function failure(code, message) { return { errors: [{ message, extensions: { code } }] }; }
+function agloPage(rows, { page, pageSize }) {
+  return data('aglomCalculations', { totalCount: rows.length, items: rows.slice((page - 1) * pageSize, page * pageSize) });
+}
+
+async function setup(page, section, handler) {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const filename = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    if (url.pathname === '/' || url.pathname.startsWith('/_next/static/')) {
+      return route.fulfill({ path: fileURLToPath(new URL(`../out/${filename}`, import.meta.url)) });
+    }
+    return route.abort();
+  });
+  await page.route(`${origin}/graphql`, async route => {
+    const request = route.request();
+    const { query, variables } = request.postDataJSON();
+    if (query.includes('login(')) {
+      const user = variables.input.email === admin.userEmail ? admin : engineer;
+      return route.fulfill({ json: data('login', { user, accessToken: String(user.userId),
+        refreshToken: 'test-refresh', accessExpiresAt: new Date(Date.now() + 3600000).toISOString() }) });
+    }
+    if (query.includes('logout')) return route.fulfill({ json: data('logout', true) });
+    const auth = request.headers().authorization;
+    const user = auth === `Bearer ${admin.userId}` ? admin : engineer;
+    expect(auth).toBe(`Bearer ${user.userId}`);
+    const json = await handler(query, variables, user);
+    if (!json) throw new Error(`Unexpected operation ${query}`);
+    await route.fulfill({ json });
+  });
+  await page.goto(`${origin}/?section=${section}`);
+}
+
+async function login(page, user = engineer) {
+  await page.getByLabel('Электронная почта').fill(user.userEmail);
+  await page.getByLabel('Пароль').fill('fixture-password');
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+}
+
+async function openSnapshot(page, name) {
+  await page.getByRole('complementary').getByRole('button', { name: new RegExp(name) }).click();
+  const dialog = page.getByRole('dialog', { name });
+  await expect(dialog.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
+  return dialog;
+}
+
+async function save(page, title, name) {
+  await page.getByRole('button', { name: title, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: title });
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
+}
+
+test('Aglo calculates the full input, saves the result and material separately, and keeps branches independent', async ({ page }) => {
+  const rows = [row(-1, 'Готовый пример')];
+  const inputs = new Map([[-1, input]]);
+  const calculated = [];
+  const writes = [];
+  let fail = false;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page, 'aglo', (query, vars) => {
+    if (query.includes('aglomCalculations(')) return agloPage(rows, vars);
+    if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', {
+      ...rows.find(item => item.id === vars.calculationId), input: inputs.get(vars.calculationId), result
+    });
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', rows);
+    if (query.includes('calculateAglom(')) {
+      calculated.push(vars.input);
+      return fail ? failure('INTERNAL_ERROR', 'Technical fixture') : data('calculateAglom', result);
+    }
+    if (query.includes('saveAglomCalculation(')) {
+      writes.push(vars);
+      const saved = row(writes.length, vars.name, vars.parentId);
+      inputs.set(saved.id, vars.input);
+      rows.unshift(saved);
+      return data('saveAglomCalculation', saved);
+    }
+    if (query.includes('saveAglomMaterial(')) {
+      expect(vars).toEqual({ input: calculated.at(-1), calculationReceipt: result.calculationReceipt, name: material.componentName });
+      return data('saveAglomMaterial', material);
+    }
+    if (query.includes('renameAglomCalculation(')) {
+      const saved = rows.find(item => item.id === vars.calculationId);
+      saved.name = vars.name;
+      return data('renameAglomCalculation', saved);
+    }
+    if (query.includes('deleteAglomCalculation(')) {
+      expect(vars.calculationId).toBe(3);
+      expect(rows.some(item => item.parentId === vars.calculationId)).toBe(false);
+      rows.splice(rows.findIndex(item => item.id === vars.calculationId), 1);
+      return data('deleteAglomCalculation', true);
+    }
+    if (query.includes('componentGuides')) return data('componentGuides', [material]);
+  });
+  await login(page);
+  const draft = page.locator('.aglo-editor');
+  const basicity = draft.getByLabel('Основность CaO/SiO₂');
+  const calculate = draft.getByRole('button', { name: 'Рассчитать', exact: true });
+  const saveHistory = draft.getByRole('button', { name: 'Сохранить историю' });
+  const saveMaterial = draft.getByRole('button', { name: 'Сохранить в справочник' });
+  await calculate.click();
+  await expect(basicity).toHaveAttribute('aria-invalid', 'true');
+  const example = await openSnapshot(page, 'Готовый пример');
+  expect(calculated).toEqual([]);
+  await example.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
+  await expect(example.getByRole('heading', { name: 'Повторный расчёт' })).toBeVisible();
+  await expect(example.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
+  expect(calculated).toEqual([input]);
+  expect(writes).toEqual([]);
+  await example.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await calculate.click();
+  await expect(saveHistory).toBeEnabled();
+  expect(calculated.at(-1)).toEqual(input);
+  await basicity.fill('2,001');
+  await expect(page.getByText('Результат устарел.', { exact: false })).toBeVisible();
+  await expect(saveHistory).toBeDisabled();
+  await expect(saveMaterial).toBeDisabled();
+  fail = true;
+  await calculate.click();
+  await expect(draft.getByRole('alert')).toHaveText('Сервер не смог выполнить запрос. Повторите попытку.');
+  await expect(basicity).toHaveValue('2,001');
+  fail = false;
+  await calculate.click();
+  await save(page, 'Сохранить в справочник', material.componentName);
+  await expect(draft.getByRole('status')).toContainText('сохранён в справочнике');
+  expect(writes).toEqual([]);
+  await save(page, 'Сохранить историю', 'Ветвь B');
+  await expect(draft.getByRole('status')).toContainText('Ветвь B');
+  expect(writes[0]).toEqual({ name: 'Ветвь B', input: { ...input, aglomParameters: { ...input.aglomParameters, basicity: 2.001 } },
+    calculationReceipt: result.calculationReceipt, parentId: -1 });
+  await basicity.fill('2.1');
+  await calculate.click();
+  await save(page, 'Сохранить историю', 'Ветвь C');
+  await expect(draft.getByRole('status')).toContainText('Ветвь C');
+  const branch = await openSnapshot(page, 'Ветвь B');
+  await branch.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await expect(basicity).toHaveValue('2.001');
+  await basicity.fill('2.2');
+  await calculate.click();
+  await save(page, 'Сохранить историю', 'Ветвь D');
+  await expect(draft.getByRole('status')).toContainText('Ветвь D');
+  expect(writes.map(({ parentId }) => parentId)).toEqual([-1, -1, 1]);
+  const leaf = await openSnapshot(page, 'Ветвь D');
+  await leaf.getByRole('button', { name: 'Переименовать' }).click();
+  const rename = page.getByRole('dialog', { name: 'Переименовать расчёт' });
+  await rename.getByLabel('Название расчёта').fill('Новая ветвь D');
+  await rename.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  const renamedLeaf = page.getByRole('dialog', { name: 'Новая ветвь D' });
+  await renamedLeaf.getByRole('button', { name: 'Удалить', exact: true }).click();
+  const remove = page.getByRole('dialog', { name: 'Удалить расчёт' });
+  await expect(remove).toContainText('Новая ветвь D');
+  await remove.getByRole('button', { name: 'Отмена' }).click();
+  await expect(renamedLeaf).toBeVisible();
+  await renamedLeaf.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await remove.getByRole('button', { name: 'Удалить расчёт' }).click();
+  await expect(page.getByRole('button', { name: 'Посмотреть всё (3)' })).toBeVisible();
+  await basicity.fill('2.3');
+  await openSnapshot(page, 'Готовый пример');
+  await page.keyboard.press('Escape');
+  await expect(basicity).toHaveValue('2.3');
+  await page.getByRole('link', { name: 'Справочник аглошихты', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Тестовый итог/ })).toBeVisible();
+  await page.goBack();
+  await expect(basicity).toHaveValue('2.3');
+  await expect(saveHistory).toBeDisabled();
+  const navigation = page.getByRole('navigation', { name: 'Разделы приложения' });
+  await expect(navigation.getByRole('link', { name: 'Расчёт аглошихты' })).toHaveAttribute('aria-current', 'page');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(navigation.getByRole('link', { name: 'Справочники', exact: true })).toBeInViewport();
+});
+
+test('Aglo paginates the tree, restricts branching by owner, and clears state on logout', async ({ page }) => {
+  const own = row(-1, 'Корень инженера');
+  const rows = [row(101, 'Ветвь инженера', -1), ...Array.from({ length: 99 }, (_, index) => row(100 - index, `Расчёт ${index}`)),
+    own, row(-2, 'Корень администратора', null, admin.userId)];
+  const requests = [];
+  await setup(page, 'aglo', (query, vars, user) => {
+    const visible = rows.filter(item => user.admin || item.userId === user.userId);
+    if (query.includes('aglomCalculations(')) {
+      requests.push(vars);
+      return agloPage(visible, vars);
+    }
+    if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', { ...own, input, result });
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', [own, rows[0]]);
+    if (query.includes('calculateAglom(')) {
+      expect(vars.input).toEqual(input);
+      return data('calculateAglom', result);
+    }
+  });
+  await login(page, admin);
+  const history = page.getByRole('button', { name: 'Посмотреть всё (102)' });
+  await expect(page.getByRole('complementary').locator('.record')).toHaveCount(5);
+  await history.click();
+  const tree = page.getByRole('dialog', { name: 'История аглошихты (102)' });
+  await expect(tree.locator('.record')).toHaveCount(102);
+  expect(requests).toEqual([{ page: 1, pageSize: 5 }, { page: 1, pageSize: 100 }, { page: 2, pageSize: 100 }]);
+  const index = await tree.locator('li').allTextContents();
+  const rootIndex = index.findIndex(text => text.includes('Корень инженера'));
+  expect(index[rootIndex + 1]).toContain('Ветвь инженера');
+  await page.keyboard.press('Escape');
+  await expect(history).toBeFocused();
+  await history.click();
+  await tree.getByRole('button', { name: /Корень инженера/ }).click();
+  const snapshot = page.getByRole('dialog', { name: 'Корень инженера' });
+  await expect(snapshot.getByRole('button', { name: 'Создать дочерний расчёт' })).toBeDisabled();
+  await expect(snapshot.getByRole('button', { name: 'Удалить', exact: true })).toBeDisabled();
+  await snapshot.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
+  await expect(snapshot.getByRole('heading', { name: 'Повторный расчёт' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const basicity = page.locator('.aglo-editor').getByLabel('Основность CaO/SiO₂');
+  await basicity.fill('3.4');
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await login(page);
+  await expect(page.getByRole('button', { name: 'Посмотреть всё (101)' })).toBeVisible();
+  await expect(basicity).toBeEmpty();
+});
+
+test('catalogs enforce permissions and recover an interrupted edit without reopening the modal', async ({ page }) => {
+  let guides = [material];
+  let furnaces = [{ bfId: 2, bfName: 'Печь стенда' }];
+  await setup(page, 'catalogs', (query, vars, user) => {
+    if (query.includes('blastFurnaces')) return data('blastFurnaces', furnaces);
+    if (query.includes('componentGuides')) return data('componentGuides', guides);
+    if (query.includes('addComponentGuide(')) {
+      expect(vars.input).toEqual({ ...composition, userId: engineer.userId, componentName: 'Новый материал', feContent: 52.25 });
+      const saved = { componentId: 21, ...vars.input };
+      guides = [...guides, saved];
+      return data('addComponentGuide', saved);
+    }
+    if (query.includes('updateComponentGuide(')) {
+      const saved = { componentId: vars.componentId, ...vars.input };
+      guides = guides.map(item => item.componentId === saved.componentId ? saved : item);
+      return data('updateComponentGuide', saved);
+    }
+    if (query.includes('deleteComponentGuide(')) {
+      if (vars.componentId === 8) return failure('REFERENCE_CONFLICT', 'Компонент используется в вариантах расчёта.');
+      guides = guides.filter(item => item.componentId !== vars.componentId);
+      return data('deleteComponentGuide', true);
+    }
+    if (query.includes('addBlastFurnace(')) {
+      expect(user).toEqual(admin);
+      const saved = { bfId: 3, bfName: vars.bfName };
+      furnaces = [...furnaces, saved];
+      return data('addBlastFurnace', saved);
+    }
+    if (query.includes('updateBlastFurnace(')) {
+      expect(user).toEqual(admin);
+      furnaces = furnaces.map(item => item.bfId === vars.bfId ? vars : item);
+      return data('updateBlastFurnace', vars);
+    }
+    if (query.includes('deleteBlastFurnace(')) {
+      expect(user).toEqual(admin);
+      furnaces = furnaces.filter(item => item.bfId !== vars.bfId);
+      return data('deleteBlastFurnace', true);
+    }
+  });
+  await login(page);
+  const group = page.locator('summary').filter({ hasText: 'Шлаковый режим' });
+  await group.click();
+  await expect(page.getByRole('row', { name: /Печь стенда/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Добавить печь' })).toHaveCount(0);
+  await page.locator('summary').filter({ hasText: 'Аглошихта' }).click();
+  await page.getByRole('link', { name: 'Открыть справочник аглошихты' }).click();
+  await page.getByRole('button', { name: 'Добавить материал' }).click();
+  const editor = page.getByRole('dialog', { name: 'Добавить запись' });
+  await editor.getByLabel('Название').fill('Новый материал');
+  await editor.getByLabel('Fe', { exact: true }).fill('101');
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(editor.getByLabel('Fe', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await page.goBack();
+  await expect(group).toBeVisible();
+  await page.goForward();
+  await expect(editor).toBeHidden();
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect(editor.getByLabel('Название')).toHaveValue('Новый материал');
+  for (const [name, value] of Object.entries({ Fe: '52,25', 'SiO₂': '5', 'Al₂O₃': '0.6', CaO: '10', MgO: '1.1', S: '0.04', MnO: '0.42', 'TiO₂': '0.2' })) {
+    await editor.getByLabel(name, { exact: true }).fill(value);
+  }
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Новый материал/ })).toContainText('52.25');
+  await page.getByRole('button', { name: 'Изменить «Новый материал»' }).click();
+  const edit = page.getByRole('dialog', { name: 'Изменить запись' });
+  await edit.getByLabel('Название').fill('Переименованный материал');
+  await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await page.getByRole('button', { name: 'Удалить «Переименованный материал»' }).click();
+  const remove = page.getByRole('dialog', { name: 'Удалить запись' });
+  await remove.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(page.getByRole('row', { name: /Переименованный материал/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Удалить «Тестовый итог»' }).click();
+  await remove.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(remove.getByRole('alert')).toHaveText('Компонент используется в вариантах расчёта.');
+  await remove.getByRole('button', { name: 'Отмена' }).click();
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await login(page, admin);
+  await page.getByRole('link', { name: 'Справочники', exact: true }).click();
+  await group.click();
+  await page.getByRole('button', { name: 'Добавить печь' }).click();
+  await editor.getByLabel('Название').fill('Новая печь');
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await page.getByRole('button', { name: 'Изменить «Новая печь»' }).click();
+  await edit.getByLabel('Название').fill('Печь 3');
+  await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await page.getByRole('button', { name: 'Удалить «Печь 3»' }).click();
+  await remove.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(page.getByRole('row', { name: /Печь 3/ })).toHaveCount(0);
+});

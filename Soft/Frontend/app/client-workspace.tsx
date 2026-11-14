@@ -1,9 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type SubmitEvent } from 'react';
 import { createApi, type SessionIdentity } from '../lib/workspace-api';
 import { requestError, requestErrorCode } from '../lib/request-error';
 import { SlagWorkspace } from './slag-workspace';
+import { SlagActions, SlagAllRecords } from './slag-tools';
+import { AgloWorkspace } from './aglo-workspace';
+import { CatalogWorkspace } from './catalog-workspace';
+import './aglo-workspace.css';
+
+const sections = {
+  slag: 'Шлаковый режим',
+  aglo: 'Расчёт аглошихты',
+  'aglo-guide': 'Справочник аглошихты',
+  catalogs: 'Справочники'
+} as const;
+
+type Section = keyof typeof sections;
+
+function currentSection(): Section {
+  const section = new URLSearchParams(window.location.search).get('section');
+  return section && Object.hasOwn(sections, section) ? section as Section : 'slag';
+}
+
+function sectionUrl(section: Section) {
+  return section === 'slag' ? '/' : `/?section=${section}`;
+}
 
 type LoginProps = {
   ready: boolean;
@@ -16,7 +38,7 @@ function Login({ ready, pending, notice, onLogin }: LoginProps) {
   return (
     <main>
       <section className="login card" aria-labelledby="login-title">
-        <h1 id="login-title">Расчёт шлакового режима</h1>
+        <h1 id="login-title">Инженерное рабочее место</h1>
         <form method="post" onSubmit={onLogin} aria-busy={pending}>
           <label>
             Электронная почта
@@ -34,16 +56,58 @@ function Login({ ready, pending, notice, onLogin }: LoginProps) {
   );
 }
 
+function SignedInWorkspace({ api, user, section, pending, syncUser, navigate }: {
+  api: ReturnType<typeof createApi>;
+  user: SessionIdentity;
+  section: Section;
+  pending: boolean;
+  syncUser: () => void;
+  navigate: (event: MouseEvent<HTMLAnchorElement>, next: Section) => void;
+}) {
+  const [visited, setVisited] = useState<ReadonlySet<Section>>(() => new Set([section]));
+  const [materialsRevision, setMaterialsRevision] = useState(0);
+  const [furnacesRevision, setFurnacesRevision] = useState(0);
+  const onMaterialSaved = useCallback(() => setMaterialsRevision(value => value + 1), []);
+  const onFurnaceChange = useCallback(() => setFurnacesRevision(value => value + 1), []);
+  if (!visited.has(section)) setVisited(new Set([...visited, section]));
+
+  return (
+    <>
+      {visited.has('slag') && <div hidden={section !== 'slag'}>
+        <SlagWorkspace api={api} user={user} syncUser={syncUser} signingOut={pending} furnacesRevision={furnacesRevision}
+          active={section === 'slag'}
+          renderActions={context => <SlagActions {...context} api={api} active={section === 'slag'} signingOut={pending} />}
+          renderAllRecords={context => <SlagAllRecords {...context} active={section === 'slag'} />} />
+      </div>}
+      {visited.has('aglo') && <div hidden={section !== 'aglo'}>
+        <AgloWorkspace api={api} user={user} active={section === 'aglo'} syncUser={syncUser}
+          signingOut={pending} onMaterialSaved={onMaterialSaved} />
+      </div>}
+      {(['aglo-guide', 'catalogs'] as const).filter(key => visited.has(key)).map(key => (
+        <div key={key} hidden={section !== key}>
+          <CatalogWorkspace api={api} user={user} section={key} active={section === key} signingOut={pending}
+            syncUser={syncUser} materialsRevision={materialsRevision} onMaterialChange={onMaterialSaved}
+            onFurnaceChange={onFurnaceChange} onOpenGuide={event => navigate(event, 'aglo-guide')} />
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function ClientWorkspace() {
   const [api] = useState(createApi);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<SessionIdentity | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
+  const [section, setSection] = useState<Section>('slag');
   const action = useRef<'login' | 'logout' | null>(null);
   const sessionActive = useRef(false);
 
   useEffect(() => {
+    function readSection() { setSection(currentSection()); }
+    readSection();
+    window.addEventListener('popstate', readSection);
     const unsubscribe = api.onReset(() => {
       if (sessionActive.current && action.current !== 'logout') {
         setNotice('Сессия завершилась. Войдите снова.');
@@ -52,8 +116,20 @@ export function ClientWorkspace() {
       setUser(null);
     });
     setReady(true);
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      window.removeEventListener('popstate', readSection);
+    };
   }, [api]);
+
+  function navigate(event: MouseEvent<HTMLAnchorElement>, next: Section) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (next === section) return;
+    window.history.pushState(null, '', sectionUrl(next));
+    setSection(next);
+    window.scrollTo(0, 0);
+  }
 
   const syncUser = useCallback(() => {
     const updated = api.user;
@@ -111,16 +187,22 @@ export function ClientWorkspace() {
   return (
     <>
       <header className="topbar">
-        <div className="brand">ШЛАКОВЫЙ РЕЖИМ <span>инженерное рабочее место</span></div>
-        {user && (
+        {user ? <>
+          <nav className="workspace-nav" aria-label="Разделы приложения">
+            {(Object.keys(sections) as Section[]).map(key => (
+              <a href={sectionUrl(key)} key={key} aria-current={section === key ? 'page' : undefined}
+                onClick={event => navigate(event, key)}>{sections[key]}</a>
+            ))}
+          </nav>
           <div className="account">
             <span>{user.userName || user.userEmail} · ID {user.userId} · {user.admin ? 'Администратор' : 'Инженер'}</span>
             <button type="button" onClick={logout} disabled={pending}>{pending ? 'Выход…' : 'Выйти'}</button>
           </div>
-        )}
+        </> : <div className="brand">ИНЖЕНЕРНОЕ РАБОЧЕЕ МЕСТО</div>}
       </header>
       {user
-        ? <SlagWorkspace key={`${user.userId}:${user.admin}`} api={api} user={user} syncUser={syncUser} signingOut={pending} />
+        ? <SignedInWorkspace key={`${user.userId}:${user.admin}`} api={api} user={user} section={section}
+            syncUser={syncUser} pending={pending} navigate={navigate} />
         : <Login ready={ready} pending={pending} notice={notice} onLogin={login} />}
     </>
   );

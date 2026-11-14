@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix='aglom-ref06-') as temporary:
     target = directory / 'oracle.json'
     target.write_text(json.dumps(oracle), encoding='utf-8')
     environment = dict(os.environ, FRONTEND_ORACLE_JSON=str(target))
-    result = subprocess.run([args.node, '--test', '--test-concurrency=1', '--test-reporter=spec',
+    result = subprocess.run([args.node, '--experimental-strip-types', '--test', '--test-concurrency=1', '--test-reporter=spec',
                              'tests/frontend/workspace.test.mjs', 'tests/frontend/preview.test.mjs',
-                             'tests/frontend/import-examples.test.mjs'], cwd=repo, env=environment)
+                             'tests/frontend/import-examples.test.mjs', 'tests/frontend/react-import.test.mjs'], cwd=repo, env=environment)
     raise SystemExit(result.returncode)

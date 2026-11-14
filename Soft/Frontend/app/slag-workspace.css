@@ -1,0 +1,127 @@
+.slag-toolbar, .slag-status, .slag-tabs, .slag-views, .slag-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.slag-toolbar { margin-block: 12px; }
+.slag-toolbar form { margin: 0; }
+.slag-status { margin-block: 12px; }
+.slag-tabs { margin: 12px 0; }
+.slag-tabs > div {
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.slag-tabs > .current { border-color: var(--accent); background: #e7f1ef; }
+.slag-tabs button { border: 0; background: transparent; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.slag-tabs .slag-close { font-size: 18px; padding: 4px 10px; }
+.slag-views { padding-block: 12px; margin-block: 12px 16px; border-block: 1px solid var(--line); }
+.slag-views [aria-current="true"] { background: #e7f1ef; border-color: var(--accent); }
+.slag-panel { min-width: 0; }
+.slag-variant-summary { margin-bottom: 20px; }
+.slag-variant-summary h2 { margin-bottom: 7px; }
+.slag-note { color: var(--muted); margin-block: 8px; }
+.slag-notice { margin-block: 12px; }
+.slag-notice button { margin: 8px 8px 0 0; }
+.slag-danger { border-color: #e3bdb7; color: #913b31; }
+.slag-danger:hover:not(:disabled) { border-color: #a44c3e; background: #fff3f0; }
+.slag-warning, .slag-badge-warning { color: #764a13; background: #fff4dc; }
+.slag-warning { padding: 10px 14px; border: 1px solid #ebd5af; border-radius: 6px; margin-block: 12px; }
+.slag-warning ul { margin-block: 0; padding-inline-start: 20px; }
+.slag-warning p { margin-bottom: 8px; }
+.slag-comment { background: #e7f1ef; padding: 12px 14px; border-radius: 6px; }
+.slag-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 12px;
+}
+
+.slag-field { color: var(--ink); font-size: 13px; gap: 3px; }
+.slag-field small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.slag-field [readonly] { background: #f3f6f8; }
+.slag-field [aria-invalid="true"] { border-color: #a44c3e; }
+.slag-field textarea {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid #becbd5;
+  border-radius: 5px;
+  padding: 8px 9px;
+  min-height: 88px;
+  resize: vertical;
+}
+
+.slag-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slag-name { max-width: 750px; margin-bottom: 12px; }
+.slag-section { border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; background: white; }
+.slag-section > summary {
+  padding: 13px 16px;
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 700;
+  background: #f3f6f8;
+  border-radius: 8px;
+}
+
+.slag-section[open] > summary { border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.slag-section-body { padding: 14px; }
+.slag-section-body h3 { margin-bottom: 6px; }
+.slag-material {
+  padding: 10px;
+  margin: 0 0 10px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.slag-material legend {
+  max-width: 100%;
+  padding-inline: 5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.slag-material-main {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(130px, 2fr) repeat(3, minmax(100px, 1fr)) auto;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.slag-material-chemistry {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.slag-material-chemistry label { overflow-wrap: anywhere; }
+.slag-material-chemistry input { padding: 6px; }
+.slag-results { display: grid; gap: 12px; }
+.slag-results h3, .slag-results p, .slag-results dl { margin: 0; }
+.slag-results > button { justify-self: start; }
+.slag-result-table h3 { margin: 12px 0 6px; }
+.slag-plot { display: block; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 7px; }
+.slag-plot text { font-size: 13px; fill: var(--ink); }
+.slag-chart-legend label { flex-direction: row; align-items: center; }
+.slag-chart-legend input { width: auto; }
+.slag-chart-legend label span { width: 14px; height: 4px; }
+.slag-zoom, .slag-results .slag-toolbar { align-items: flex-end; margin: 0; }
+.slag-zoom label { width: min(130px, 100%); }
+.slag-dialog { width: min(500px, calc(100% - 24px)); }
+.slag-dialog .slag-toolbar { margin-bottom: 0; }
+
+@media (max-width: 1120px) {
+  .slag-material-main { grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr)); }
+  .slag-material-chemistry { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (max-width: 580px) {
+  .slag-panel { padding: 12px; }
+  .slag-material-chemistry { grid-template-columns: repeat(auto-fit, minmax(min(70px, 100%), 1fr)); }
+}

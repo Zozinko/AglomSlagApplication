@@ -1,0 +1,134 @@
+.import-workspace {
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+.import-workspace .import-toolbar {
+  flex-wrap: wrap;
+  gap: .55rem .9rem;
+  margin: .75rem 0;
+}
+
+.import-workspace .import-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .85rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.import-controls input,
+.import-controls select,
+.import-edit input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.import-workspace .import-checkbox {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: .4rem .55rem;
+}
+
+.import-workspace .import-checkbox input {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.import-workspace .import-periods,
+.import-workspace .import-corrections {
+  list-style: none;
+  padding: 0;
+}
+
+.import-period {
+  padding: .7rem;
+  border-bottom: 1px solid var(--line, #dce2ec);
+}
+
+.import-period .import-blocked {
+  color: var(--danger, #9d2429);
+  font-weight: 600;
+}
+
+.import-period details,
+.import-edit,
+.import-failure,
+.import-receipt {
+  margin-top: .65rem;
+}
+
+.import-period summary {
+  cursor: pointer;
+}
+
+.import-period-details {
+  padding: .55rem 0;
+}
+
+.import-period-details h4 {
+  margin: .8rem 0 .4rem;
+}
+
+.import-issues {
+  margin-top: .5rem;
+}
+
+.import-issues li + li {
+  margin-top: .5rem;
+}
+
+.import-issues button,
+.import-failure button {
+  display: block;
+  margin-top: .4rem;
+}
+
+.import-source,
+.import-value-note {
+  color: var(--muted, #566478);
+  overflow-wrap: anywhere;
+}
+
+.import-workspace .table-scroll {
+  overflow: auto;
+}
+
+.import-values {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.import-values th,
+.import-values td {
+  padding: .45rem;
+  border-bottom: 1px solid var(--line, #dce2ec);
+  text-align: left;
+  vertical-align: top;
+}
+
+.import-corrections li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: .5rem;
+}
+
+.import-workspace .import-edit-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .6rem;
+  min-width: 0;
+  margin: .65rem 0;
+  border: 1px solid var(--line, #dce2ec);
+  border-radius: .4rem;
+}
+
+.import-edit-field .import-source {
+  grid-column: 1 / -1;
+  margin: 0;
+}

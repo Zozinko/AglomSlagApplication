@@ -67,6 +67,11 @@ type Mutation {
   ): CalcVariant @cost(weight: "10")
   createProjectVariant(sourceVariantId: Int!, name: String!): CalcVariant!
     @cost(weight: "10")
+  createManualBaseVariant(
+    sourceVariantId: Int!
+    name: String!
+    expectedSourceVersion: Int!
+  ): CalcVariant! @cost(weight: "10")
   deleteCalcVariant(variantId: Int!, expectedVersion: Int): Boolean!
     @cost(weight: "10")
   calculatePeriodPair(input: ScenarioSnapshotV1Input!): ReferenceCalculationResultV1!

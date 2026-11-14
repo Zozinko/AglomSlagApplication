@@ -43,8 +43,9 @@ try {
         if ($TestSubnet -notmatch '^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$') { throw 'TestSubnet must be an IPv4 CIDR, for example 192.168.101.0/24.' }
         # Keep one compose file for the Node infrastructure checks as well.
         # This copy contains variable references, never expanded credentials.
-        $softPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../Soft')).Replace('\', '/')
-        $composeText = [IO.File]::ReadAllText($composeFile).Replace('../Soft', $softPath)
+        $repoPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).Replace('\', '/')
+        $composeText = [IO.File]::ReadAllText($composeFile).Replace('../Soft', "$repoPath/Soft")
+        $composeText = $composeText -creplace '(?m)^      context: \.\.(?=\r?$)', ('      context: ' + (ConvertTo-Json -InputObject $repoPath -Compress))
         $composeFile = Join-Path $testDirectory 'compose.yml'
         [IO.File]::WriteAllText($composeFile, $composeText + "`nnetworks:`n  default:`n    ipam:`n      config:`n        - subnet: $TestSubnet`n", [Text.UTF8Encoding]::new($false))
         $env:API_TEST_COMPOSE_FILE = $composeFile

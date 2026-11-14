@@ -1,0 +1,30 @@
+.catalog-layout { max-width: 1480px; margin: 0 auto; padding: 24px; }
+.catalog-layout p { color: var(--muted); }
+.catalog-group { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; }
+.catalog-group summary { color: var(--ink); cursor: pointer; font-weight: 700; }
+.catalog-group summary:focus-visible, .catalog-entries .table-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.catalog-group h2, .catalog-group p { margin-top: 14px; }
+.catalog-group p:last-child { margin-bottom: 0; }
+.catalog-entries { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; }
+.catalog-entries > * { min-width: 0; }
+.catalog-entries p, .catalog-dialog form p { margin-bottom: 0; }
+.catalog-entries p.error { color: #913b31; }
+.catalog-entries .table-scroll { width: 100%; }
+.catalog-entries td, .catalog-entries tbody th { white-space: nowrap; }
+.catalog-entries tbody th { background: white; white-space: normal; overflow-wrap: anywhere; min-width: 125px; }
+.catalog-entries td .aglo-actions { flex-wrap: nowrap; }
+.catalog-notice { display: grid; justify-items: start; gap: 6px; }
+.catalog-dialog { width: min(570px, calc(100% - 24px)); }
+.catalog-dialog form { display: grid; gap: 12px; }
+.catalog-dialog .aglo-actions { justify-content: end; }
+.catalog-dialog p { overflow-wrap: anywhere; }
+.catalog-composition { min-inline-size: 0; margin: 0; border: 1px solid var(--line); border-radius: 6px; }
+.catalog-composition legend { padding-inline: 4px; }
+
+@media (max-width: 750px) {
+  .catalog-layout { padding: 16px; }
+  .catalog-layout > .card { padding: 14px; }
+}

@@ -1,0 +1,166 @@
+import { useId } from 'react';
+import { chargeFields, cokeAshFields, cokeFields, fluxFields, fluxTypes, parameterFields,
+  type AgloDraft, type AgloInputErrors } from '../lib/aglo-input';
+import { agloComponentColumns, agloTotals, type AgloResult } from '../lib/aglo-api';
+
+type FieldProps = {
+  label: string;
+  value: string;
+  change?: (value: string) => void;
+  numeric?: boolean;
+  error?: string;
+};
+
+function AgloField({ label, value, change, numeric, error }: FieldProps) {
+  const errorId = useId();
+  if (!change) {
+    return <div className="aglo-read-field"><dt>{label}</dt><dd>{value || '—'}</dd></div>;
+  }
+  return (
+    <label>
+      <span id={`${errorId}-label`}>{label}</span>
+      <input type="text" inputMode={numeric ? 'decimal' : undefined} value={value}
+        onChange={event => change(event.target.value)} aria-invalid={error ? true : undefined}
+        aria-labelledby={`${errorId}-label`}
+        aria-describedby={error ? errorId : undefined} />
+      {error && <span className="error" id={errorId}>{error}</span>}
+    </label>
+  );
+}
+
+type FieldsProps<Key extends string> = {
+  fields: readonly { key: Key; label: string }[];
+  values: Record<Key, string>;
+  prefix: string;
+  errors?: AgloInputErrors;
+  change?: (key: Key, value: string) => void;
+};
+
+function NumericFields<Key extends string>({ fields, values, prefix, errors, change }: FieldsProps<Key>) {
+  return fields.map(({ key, label }) => (
+    <AgloField key={key} numeric label={label} value={values[key]} error={errors?.[`${prefix}-${key}`]}
+      change={change && (value => change(key, value))} />
+  ));
+}
+
+type AgloFieldsProps = {
+  draft: AgloDraft;
+  errors?: AgloInputErrors;
+  change?: (value: AgloDraft) => void;
+  addRow?: () => void;
+};
+
+export function AgloFields({ draft, errors, change, addRow }: AgloFieldsProps) {
+  const Grid = change ? 'div' : 'dl';
+  return (
+    <div className="aglo-fields">
+      <fieldset>
+        <legend>Параметры агломерата</legend>
+        <Grid className="aglo-field-grid">
+          <NumericFields fields={parameterFields} values={draft.aglomParameters} prefix="parameters" errors={errors}
+            change={change && ((key, value) => change({ ...draft, aglomParameters: { ...draft.aglomParameters, [key]: value } }))} />
+          {change ? (
+            <label>
+              Тип флюса
+              <select value={draft.aglomParameters.fluxType} onChange={event => change({
+                ...draft, aglomParameters: { ...draft.aglomParameters, fluxType: event.target.value as keyof typeof fluxTypes }
+              })}>
+                {Object.entries(fluxTypes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+              </select>
+            </label>
+          ) : <AgloField label="Тип флюса" value={fluxTypes[draft.aglomParameters.fluxType]} />}
+        </Grid>
+      </fieldset>
+      <fieldset>
+        <legend>Компоненты шихты</legend>
+        {errors?.charge && <p className="error" role="alert">{errors.charge}</p>}
+        {draft.chargeComponents.map((component, index) => {
+          function updateRow(key: keyof typeof component, value: string) {
+            change?.({ ...draft, chargeComponents: draft.chargeComponents.map(row =>
+              row.rowId === component.rowId ? { ...row, [key]: value } : row) });
+          }
+
+          return (
+            <fieldset className="aglo-charge" key={component.rowId}>
+              <legend>Компонент {index + 1}</legend>
+              <Grid className="aglo-field-grid">
+                <div className="aglo-charge-name">
+                  <AgloField label="Название" value={component.name} error={errors?.[`charge-${component.rowId}-name`]}
+                    change={change && (value => updateRow('name', value))} />
+                </div>
+                <NumericFields fields={chargeFields} values={component} prefix={`charge-${component.rowId}`} errors={errors}
+                  change={change && updateRow} />
+              </Grid>
+              {change && <button type="button" disabled={draft.chargeComponents.length === 1}
+                aria-label={`Убрать компонент ${index + 1}`} onClick={() => change({ ...draft,
+                  chargeComponents: draft.chargeComponents.filter(row => row.rowId !== component.rowId)
+                })}>Убрать компонент</button>}
+            </fieldset>
+          );
+        })}
+        {addRow && <button type="button" onClick={addRow}>Добавить компонент</button>}
+      </fieldset>
+      <fieldset>
+        <legend>Коксик</legend>
+        <Grid className="aglo-field-grid">
+          <NumericFields fields={cokeFields} values={draft.compositionOfCoke} prefix="coke" errors={errors}
+            change={change && ((key, value) => change({ ...draft, compositionOfCoke: { ...draft.compositionOfCoke, [key]: value } }))} />
+        </Grid>
+      </fieldset>
+      <fieldset>
+        <legend>Зола коксика</legend>
+        <Grid className="aglo-field-grid">
+          <NumericFields fields={cokeAshFields} values={draft.compositionOfCokeAsh} prefix="ash" errors={errors}
+            change={change && ((key, value) => change({ ...draft, compositionOfCokeAsh: { ...draft.compositionOfCokeAsh, [key]: value } }))} />
+        </Grid>
+      </fieldset>
+      {(['limestone', 'dolomite'] as const).map((flux, index) => (
+        <fieldset key={flux}>
+          <legend>{index === 0 ? 'Известняк' : 'Доломит'}</legend>
+          <Grid className="aglo-field-grid">
+            <NumericFields fields={fluxFields} values={draft.fluxAdditions[flux]} prefix={flux} errors={errors}
+              change={change && ((key, value) => change({ ...draft, fluxAdditions: {
+                ...draft.fluxAdditions, [flux]: { ...draft.fluxAdditions[flux], [key]: value }
+              } }))} />
+          </Grid>
+        </fieldset>
+      ))}
+    </div>
+  );
+}
+
+const totalFields = Object.keys(agloTotals) as (keyof typeof agloTotals)[];
+const resultColumns = Object.keys(agloComponentColumns) as (keyof typeof agloComponentColumns)[];
+
+export function AgloResults({ result, stale = false, title = 'Результат расчёта' }: {
+  result: AgloResult;
+  stale?: boolean;
+  title?: string;
+}) {
+  return (
+    <section className="aglo-results">
+      <h2>{title}</h2>
+      <p role="status" className={stale ? 'aglo-stale' : undefined}>
+        {stale ? 'Результат устарел. Пересчитайте после изменения ввода.' : result.message}
+      </p>
+      <dl className="aglo-field-grid">
+        {totalFields.map(key => <AgloField key={key} label={agloTotals[key]} value={String(result[key])} />)}
+      </dl>
+      <div className="table-scroll" role="region" aria-label="Таблица результата аглошихты" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">Компонент</th>{resultColumns.map(key => (
+            <th scope="col" key={key}>{agloComponentColumns[key]}</th>
+          ))}</tr></thead>
+          <tbody>
+            {result.components.map((component, index) => (
+              <tr key={index} className={component.componentName === 'Итог' ? 'aglo-total-row' : undefined}>
+                <th scope="row">{component.componentName}</th>
+                {resultColumns.map(key => <td key={key}>{component[key]}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

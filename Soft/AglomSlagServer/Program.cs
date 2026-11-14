@@ -13,6 +13,8 @@ using DBStructure.Entities.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.FileProviders;
+using Path = System.IO.Path;
 using HotChocolate.Execution;
 using AglomSlagServer.Scenarios;
 
@@ -179,8 +181,22 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseCors(BrowserConfiguration.Policy);
-app.UseDefaultFiles();
-app.UseStaticFiles();
+if (app.Environment.IsDevelopment())
+{
+    var frontendPath = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "Frontend", "out"));
+    if (File.Exists(Path.Combine(frontendPath, "index.html")))
+    {
+        var frontendFiles = new PhysicalFileProvider(frontendPath);
+        app.Lifetime.ApplicationStopped.Register(frontendFiles.Dispose);
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = frontendFiles });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = frontendFiles });
+    }
+}
+else
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapImportEndpoints();
