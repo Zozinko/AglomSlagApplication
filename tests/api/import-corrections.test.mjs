@@ -7,6 +7,7 @@ import { importFixture, tokens, ids, counts, receipt, sourceFile, changeCell, mu
 const period = '2008-01', screenings = 'mmk.dp1.ore.agglomerate-screenings';
 const edit = (field, value, rowId, reason = 'Проверено по лабораторному журналу') => ({ period, field, ...(rowId ? { rowId } : {}), value, reason });
 const extra = corrections => ({ corrections: JSON.stringify(corrections) });
+const emptyReasons = [{}, { reason: null }, { reason: '' }, { reason: ' \t\n\u00a0' }];
 function replaceXml(xml, pattern, replacement) {
   assert.match(xml, pattern, 'mutation matches the actual source XML');
   const changed = xml.replace(pattern, replacement);
@@ -22,9 +23,14 @@ async function snapshot(id, token) {
 }
 
 // Each test owns private furnace IDs and accepted batches in the isolated runner DB.
-test('FE-IMPORT-EDIT-01: XLSX missing chemistry/range, immutable source, UserInput and correction identity for both roles', async t => {
+test('FE-IMPORT-EDIT-01 / BE-IMPORT-REASON-01: XLSX chemistry and range corrections, optional reasons and immutable source for both roles', async t => {
   const auth = await tokens(), f = importFixture(t), bfId = await f.furnace(auth.admin);
-  const bytes = changeCell('E17', '-6'), corrections = [edit('ProductivityTDay', 3400), ...analysis];
+  const bytes = changeCell('E17', '-6'), productivity = { period, field: 'ProductivityTDay', value: 3400 };
+  const corrections = [productivity, ...analysis.map(correction => {
+    if (correction.field === 'Composition.ZnO') return { ...correction, reason: 'x'.repeat(1000) };
+    if (correction.field === 'Composition.Fe') return { ...correction, reason: `  ${correction.reason}\t` };
+    return correction;
+  })];
   for (const token of [auth.user, auth.admin]) {
     const options = { bfId, token, bytes, periods: [period], proxy: false, extra: extra(corrections) };
     const first = await f.post(options);
@@ -34,7 +40,9 @@ test('FE-IMPORT-EDIT-01: XLSX missing chemistry/range, immutable source, UserInp
     assert.equal(report.BasePeriod.IronOreMaterials[16].Composition.Fe, 57);
     assert.ok(Math.abs(report.BasePeriod.IronOreMaterials[16].Composition.Zn - .05 * 65.38 / 81.379) < 1e-12);
     assert.equal(report.Corrections.length, corrections.length);
-    assert.equal(report.Corrections.find(c => c.Field === 'ProductivityTDay').OriginalValue, -6);
+    assert.deepEqual(report.Corrections.find(c => c.Field === productivity.field), {
+      Period: period, Field: productivity.field, RowId: null, Value: 3400, Reason: null, OriginalValue: -6,
+    });
     assert.ok(report.Corrections.filter(c => c.RowId === screenings).every(c => c.OriginalValue === null));
     assert.ok(!report.Issues.some(i => i.Severity === 'Blocking' || i.Code === 'AgglomerateScreeningsProxy'));
     const original = report.CellSources.find(s => s.Field === 'ProductivityTDay');
@@ -55,16 +63,28 @@ test('FE-IMPORT-EDIT-01: XLSX missing chemistry/range, immutable source, UserInp
     for (const correction of corrections) {
       const path = correction.rowId ? `baseline.IronOreMaterials[${correction.rowId}].${correction.field}` : `baseline.${correction.field}`;
       const actual = saved.values.find(v => v.path === (correction.field === 'Composition.ZnO' ? path.replace('baseline.', 'sourceValues.') : path));
-      assert.ok(actual, path); assert.equal(actual.origin, 'userInput'); assert.equal(actual.value, correction.value); assert.equal(actual.reason, correction.reason);
+      assert.ok(actual, path); assert.equal(actual.origin, 'userInput'); assert.equal(actual.value, correction.value);
+      assert.equal(actual.reason, correction.reason?.trim() ?? null);
     }
     const zn = saved.values.find(v => v.path === `baseline.IronOreMaterials[${screenings}].Composition.Zn`);
-    assert.equal(zn.origin, 'userInput'); assert.equal(zn.reason, corrections[0].reason);
+    assert.equal(zn.origin, 'userInput'); assert.equal(zn.reason, 'x'.repeat(1000));
     assert.deepEqual(saved.importCorrections, report.Corrections);
     assert.deepEqual((await receipt(first.body.batchId, token)).body, first.body);
-    const replay = await f.post({ ...options, extra: extra([...corrections].reverse()) });
-    assert.equal(replay.status, 200, JSON.stringify(replay.body)); assert.deepEqual(ids(replay), ids(first)); assert.ok(replay.body.months[0].repeated);
+    const normalizedAnalysis = corrections.slice(1).map(c => ({ ...c, reason: c.reason.trim() }));
+    for (const reason of emptyReasons) {
+      const reordered = [...normalizedAnalysis, { ...productivity, ...reason }].reverse();
+      const replay = await f.post({ ...options, extra: extra(reordered) });
+      assert.equal(replay.status, 200, JSON.stringify(replay.body));
+      assert.deepEqual(ids(replay), ids(first)); assert.ok(replay.body.months[0].repeated);
+      assert.equal(replay.body.months[0].originalBatchId, first.body.batchId);
+      assert.deepEqual(replay.body.months[0].report.Corrections, report.Corrections);
+    }
     const before = counts(bfId), stored = sql(`SELECT "SnapshotJson"::text FROM "CalcVariants" WHERE "VariantId"=${ids(first)[0]};`);
-    for (const changed of [[edit('ProductivityTDay', 3401), ...analysis], [{ ...corrections[0], reason: 'Другая причина' }, ...analysis]]) {
+    for (const changed of [
+      [{ ...productivity, value: 3401 }, ...normalizedAnalysis],
+      [{ ...productivity, reason: 'Добавлена причина' }, ...normalizedAnalysis],
+      [productivity, ...normalizedAnalysis.map(c => c.field === 'Composition.Fe' ? { ...c, reason: 'Другая причина' } : c)],
+    ]) {
       const conflict = await f.post({ ...options, extra: extra(changed) });
       assert.equal(conflict.status, 409, JSON.stringify(conflict.body)); assert.equal(conflict.body.code, 'IMPORT_MONTH_CONFLICT'); assert.equal(counts(bfId), before);
     }
@@ -72,7 +92,7 @@ test('FE-IMPORT-EDIT-01: XLSX missing chemistry/range, immutable source, UserInp
   }
 });
 
-test('FE-IMPORT-EDIT-01: monthly JSON invalid physical value, original audit, formula cache and empty legacy corrections', async t => {
+test('FE-IMPORT-EDIT-01 / BE-IMPORT-REASON-01: monthly JSON invalid physical value, optional reason, original audit and legacy replay', async t => {
   const auth = await tokens(), f = importFixture(t), sourceBf = await f.furnace(auth.admin);
   const original = await f.post({ bfId: sourceBf, token: auth.user, periods: [period] });
   assert.equal(original.status, 200, JSON.stringify(original.body));
@@ -83,13 +103,26 @@ test('FE-IMPORT-EDIT-01: monthly JSON invalid physical value, original audit, fo
   raw.BasePeriod.Blast.PressureAti = -5;
   const options = { bfId: targetBf, token: auth.user, periods: [period], name: 'raw-invalid.json', bytes: JSON.stringify(raw) };
   assert.equal((await f.post(options)).status, 422, 'plain physical validation rejects invalid JSON scalar');
-  const fixed = await f.post({ ...options, extra: extra([edit('Blast.PressureAti', 2.5)]) });
+  const correction = { period, field: 'Blast.PressureAti', value: 2.5 };
+  const fixed = await f.post({ ...options, extra: extra([{ ...correction, reason: null }]) });
   assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
   assert.equal(fixed.body.months[0].report.BasePeriod.Blast.PressureAti, 2.5);
-  assert.equal(fixed.body.months[0].report.Corrections[0].OriginalValue, -5);
+  assert.deepEqual(fixed.body.months[0].report.Corrections, [{
+    Period: period, Field: correction.field, RowId: null, Value: 2.5, Reason: null, OriginalValue: -5,
+  }]);
   assert.deepEqual(fixed.body.months[0].report.CellSources, raw.CellSources);
   const audited = await snapshot(ids(fixed)[0], auth.user);
-  assert.equal(audited.values.find(v => v.path === 'baseline.Blast.PressureAti').origin, 'userInput');
+  assert.deepEqual(audited.values.find(v => v.path === 'baseline.Blast.PressureAti'), {
+    path: 'baseline.Blast.PressureAti', origin: 'userInput', value: 2.5, reason: null,
+  });
+  assert.deepEqual(audited.importCorrections, fixed.body.months[0].report.Corrections);
+  for (const reason of emptyReasons) {
+    const replay = await f.post({ ...options, extra: extra([{ ...correction, ...reason }]) });
+    assert.equal(replay.status, 200, JSON.stringify(replay.body));
+    assert.deepEqual(ids(replay), ids(fixed)); assert.ok(replay.body.months[0].repeated);
+    assert.equal(replay.body.months[0].originalBatchId, fixed.body.batchId);
+    assert.deepEqual(replay.body.months[0].report.Corrections, fixed.body.months[0].report.Corrections);
+  }
   const before = counts(targetBf);
   const embedded = await f.post({ ...options, bytes: JSON.stringify(fixed.body.months[0].report) });
   assert.equal(embedded.status, 422); assert.equal(embedded.body.code, 'IMPORT_CORRECTIONS_IN_FILE'); assert.equal(counts(targetBf), before);
@@ -112,10 +145,12 @@ test('FE-IMPORT-EDIT-01: strict request allowlist, invalid numbers and unselecte
     [{ ...valid, field: 'IronOreMaterials[mmk.dp1.ore.af2].Amount' }], [valid, valid],
     [{ ...valid, period: '2025-11' }], [{ ...valid, period: 'unknown' }],
     [{ ...valid, value: -1 }], [{ ...valid, value: null }], [{ ...valid, value: 'NaN' }],
-    [{ ...valid, field: 'Slag.CaO', value: 101 }], [{ ...valid, reason: '' }], [{ ...valid, reason: 'x'.repeat(1001) }],
-    [{ period, field: 'Blast.PressureAti', value: 2 }], [{ period, field: 'Blast.PressureAti', reason: 'missing value' }],
+    [{ period, field: 'Slag.CaO', value: 101 }], [{ ...valid, reason: true }], [{ ...valid, reason: {} }],
+    [{ ...valid, reason: 'x'.repeat(1001) }], [{ ...valid, reason: ' ' + 'x'.repeat(1000) }],
+    [{ period, field: 'Blast.PressureAti' }], [{ field: 'Blast.PressureAti', value: 2 }], [{ period, value: 2 }],
   ];
   const rawCases = [...invalid.map(JSON.stringify), '[{"period":"2008-01","field":"Blast.PressureAti","field":"Slag.CaO","value":2,"reason":"duplicate key"}]',
+    '[{"period":"2008-01","field":"Blast.PressureAti","value":2,"reason":null,"reason":""}]',
     '[{"period":"2008-01","field":"Blast.PressureAti","value":NaN,"reason":"invalid JSON"}]', '{}', 'null'];
   for (const token of [auth.user, auth.admin]) for (const corrections of rawCases) {
     const result = await f.post({ bfId, token, periods: [period], extra: { corrections } });
@@ -125,7 +160,8 @@ test('FE-IMPORT-EDIT-01: strict request allowlist, invalid numbers and unselecte
 
 test('FE-IMPORT-EDIT-01: selected months are atomic and structural/file blockers survive corrections', async t => {
   const auth = await tokens(), f = importFixture(t), bfId = await f.furnace(auth.admin), before = counts(bfId);
-  const partial = await f.post({ bfId, token: auth.user, periods: [period, '2025-11'], proxy: false, extra: extra(analysis) });
+  const partial = await f.post({ bfId, token: auth.user, periods: [period, '2025-11'], proxy: false,
+    extra: extra([...analysis, { period, field: 'Blast.PressureAti', value: 2 }]) });
   assert.equal(partial.status, 422, JSON.stringify(partial.body));
   assert.ok(partial.body.errors.some(e => e.period === '2025-11' && e.code === 'MissingChemicalAnalysis'));
   assert.ok(!partial.body.errors.some(e => e.period === period)); assert.equal(counts(bfId), before);

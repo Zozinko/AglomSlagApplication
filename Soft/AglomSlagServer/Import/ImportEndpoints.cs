@@ -54,7 +54,7 @@ public static class ImportEndpoints
             {
                 try { corrections = ImportCorrections.ParseRequest(Field("corrections")); }
                 catch (Exception ex) when (ex is JsonException or InvalidDataException)
-                { throw BadRequest("corrections: ожидается массив {period,field,rowId?,value,reason} с допустимыми числовыми исправлениями."); }
+                { throw BadRequest("corrections: ожидается массив {period,field,rowId?,value,reason?} с допустимыми числовыми исправлениями."); }
             }
             await using var input = file.OpenReadStream();
             await using var output = new MemoryStream();

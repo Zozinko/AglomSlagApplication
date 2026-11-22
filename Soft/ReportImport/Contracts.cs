@@ -7,10 +7,10 @@ public sealed record ImportOptions(bool UseAgglomerateScreeningsProxy = false);
 
 // Request-only authority: never accepted from an uploaded monthly document.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ImportCorrection(string Period, string Field, string? RowId, double Value, string Reason);
+public sealed record ImportCorrection(string Period, string Field, string? RowId, double Value, string? Reason = null);
 
 public sealed record AppliedImportCorrection(string Period, string Field, string? RowId, double Value,
-    string Reason, double? OriginalValue);
+    string? Reason, double? OriginalValue);
 
 // The limits apply to the file, archive metadata and actual decompressed reads.
 public static class ImportLimits

@@ -71,6 +71,8 @@ type Mutation {
     sourceVariantId: Int!
     name: String!
     expectedSourceVersion: Int!
+    snapshot: ScenarioSnapshotV1Input
+    calculation: CalculationSnapshotV1Input
   ): CalcVariant! @cost(weight: "10")
   deleteCalcVariant(variantId: Int!, expectedVersion: Int): Boolean!
     @cost(weight: "10")

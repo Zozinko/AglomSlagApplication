@@ -9,37 +9,59 @@ namespace AglomGraphQL.Api.Services;
 
 public partial class SlagModeQueryService
 {
-    public async Task<CalcVariantOutput> CreateManualBaseVariantAsync(int sourceVariantId, string name, int expectedSourceVersion)
+    public async Task<CalcVariantOutput> CreateManualBaseVariantAsync(int sourceVariantId, string name, int expectedSourceVersion,
+        ScenarioSnapshotV1? draft = null, CalculationSnapshotV1? calculation = null)
     {
         ValidateName(name);
 
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var source = await context.CalcVariants.Include(x => x.BlastFurnace).Include(x => x.ComponentVariants)
-            .SingleOrDefaultAsync(x => x.VariantId == sourceVariantId && (_actor.Admin || x.UserId == _actor.UserId));
-        if (source is null) throw new ApiException(PublicErrorCodes.ReferenceNotFound, "Исходный вариант не найден или недоступен.");
-        if (!source.IsImport) throw VariantSnapshots.Error("Ручная копия создаётся от импортного оригинала.");
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        // Keep the checked revision current until the copy commits. A parent FK
+        // alone prevents deletion, but does not block changes to the source inputs.
+        var source = await context.CalcVariants.FromSql($"""
+            SELECT * FROM "CalcVariants"
+            WHERE "VariantId" = {sourceVariantId} AND ({_actor.Admin} OR "UserId" = {_actor.UserId})
+            FOR SHARE
+            """).SingleOrDefaultAsync();
+        if (source is null)
+        {
+            await RejectStaleDeletedVersion(context, sourceVariantId, expectedSourceVersion);
+            throw new ApiException(PublicErrorCodes.ReferenceNotFound, "Исходный вариант не найден или недоступен.");
+        }
         RequireExpectedVersion(source, expectedSourceVersion);
 
-        var snapshot = source.SnapshotJson is null ? LegacySnapshot(source) : VariantSnapshots.Read(source.SnapshotJson);
-        if (snapshot.PeriodKind != PeriodKind.Base) throw VariantSnapshots.Error("Ручная копия создаётся от базового периода.");
+        if (source.SnapshotJson is null)
+            await context.Entry(source).Collection(x => x.ComponentVariants).LoadAsync();
+        var original = source.SnapshotJson is null ? LegacySnapshot(source) : VariantSnapshots.Read(source.SnapshotJson);
+        if (original.PeriodKind != PeriodKind.Base || (draft is not null && draft.PeriodKind != PeriodKind.Base))
+            throw VariantSnapshots.Error("Ручная копия создаётся от базового периода и сохраняется как базовый период.");
+        var snapshot = draft ?? original;
+        VariantSnapshots.Validate(snapshot);
+        if (draft is not null)
+        {
+            VariantSnapshots.PreserveExtensions(original, snapshot);
+            VariantSnapshots.PreserveCopyProvenance(original, snapshot);
+        }
+        snapshot.Source = original.Source;
         snapshot.Source.Kind = "manual";
-        snapshot.Source.SourceVariantId = sourceVariantId;
+        snapshot.Source.SourceVariantId = source.VariantId;
         snapshot.Source.SourceRevision = source.Revision;
         snapshot.Source.ComparisonBaseVariantId = null;
         snapshot.Source.ComparisonBaseRevision = null;
-        VariantSnapshots.Validate(snapshot);
 
         var variant = new CalcVariant
         {
-            VariantName = name, UserId = _actor.UserId, BfId = source.BfId, BlastFurnace = source.BlastFurnace, CalcDate = source.CalcDate,
-            SaveTime = DateTime.UtcNow, IsImport = false, ParentId = sourceVariantId,
-            SnapshotJson = VariantSnapshots.Serialize(snapshot), ComponentVariants = []
+            VariantName = name, UserId = _actor.UserId, BfId = source.BfId, BlastFurnace = null!, CalcDate = source.CalcDate,
+            SaveTime = DateTime.UtcNow, IsImport = false, ParentId = source.VariantId,
+            SnapshotJson = VariantSnapshots.Serialize(snapshot), ComponentVariants = [],
+            CalculationJson = VariantCalculations.ForCopy(snapshot, calculation, source.CalculationJson)
         };
         VariantSnapshots.ProjectLegacyColumns(variant, snapshot);
         context.CalcVariants.Add(variant);
-        // The source is immutable. SaveChanges inserts the child and checks the parent FK in one write.
         await context.SaveChangesAsync();
-        return (await SlagModeOutputReader.Variants(context, _actor, variant.VariantId)).Single();
+        var output = (await SlagModeOutputReader.Variants(context, _actor, variant.VariantId)).Single();
+        await transaction.CommitAsync();
+        return output;
     }
 
     public async Task<CalcVariantOutput> CreateProjectVariantAsync(int sourceVariantId, string name)

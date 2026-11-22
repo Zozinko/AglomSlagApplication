@@ -215,7 +215,8 @@ public sealed partial class ImportService(IDbContextFactory<SlagModeContext> con
                 : field.Origin == "derived" ? ValueOrigin.Derived : ValueOrigin.Measured;
             snapshot.Values.Add(new ValueProvenanceV1 { Path = (sourceOnly ? "sourceValues." : "baseline.") + field.Field,
                 Value = value, Origin = origin,
-                Reason = correction?.Reason ?? field.RuleId ?? string.Join("; ", field.Cells.Select(c => $"{c.Sheet}!{c.Address}")) });
+                Reason = correction is not null ? correction.Reason
+                    : field.RuleId ?? string.Join("; ", field.Cells.Select(c => $"{c.Sheet}!{c.Address}")) });
         }
         // A supplied correction can fill a JSON value with no historical cell address.
         foreach (var correction in report.Corrections ?? [])

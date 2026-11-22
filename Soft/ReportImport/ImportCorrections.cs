@@ -8,6 +8,7 @@ namespace ReportImport;
 public static class ImportCorrections
 {
     public const int MaxCount = 4096;
+    public const int MaxReasonLength = 1000;
     private static readonly JsonSerializerOptions RequestOptions = new(JsonSerializerDefaults.Web)
     { PropertyNameCaseInsensitive = false };
 
@@ -23,8 +24,8 @@ public static class ImportCorrections
             foreach (var property in item.EnumerateObject())
                 if (!names.Add(property.Name) || property.Name is not ("period" or "field" or "rowId" or "value" or "reason"))
                     throw Invalid("Неизвестное или повторное поле исправления.");
-            if (!new[] { "period", "field", "value", "reason" }.All(names.Contains))
-                throw Invalid("Укажите period, field, value и reason.");
+            if (!new[] { "period", "field", "value" }.All(names.Contains))
+                throw Invalid("Укажите period, field и value.");
         }
         return document.RootElement.Deserialize<List<ImportCorrection>>(RequestOptions) ?? throw Invalid("Пустой массив исправлений.");
     }
@@ -37,8 +38,8 @@ public static class ImportCorrections
         {
             if (correction is null || !periods.Contains(correction.Period, StringComparer.Ordinal))
                 throw Invalid("Исправление относится к невыбранному или неизвестному периоду.");
-            if (string.IsNullOrWhiteSpace(correction.Reason) || correction.Reason.Length > 1000)
-                throw Invalid("Укажите причину исправления длиной до 1000 символов.");
+            if (correction.Reason is { Length: > MaxReasonLength } reason && !string.IsNullOrWhiteSpace(reason))
+                throw Invalid($"Причина исправления должна содержать не более {MaxReasonLength} символов.");
             var target = Resolve(correction.Field, correction.RowId);
             if (!double.IsFinite(correction.Value) || correction.Value < 0 || target.Unit.EndsWith('%') && correction.Value > 100)
                 throw Invalid("Значение должно быть конечным неотрицательным числом, процент — не более 100.");
@@ -73,7 +74,8 @@ public static class ImportCorrections
             if (target.IsZincOxide && report.CellSources.FirstOrDefault(s => s.Field == path)?.Cells.FirstOrDefault() is { Status: "number" } cell
                 && double.TryParse(cell.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var oxide) && double.IsFinite(oxide))
                 original = oxide;
-            report.Corrections.Add(new(report.Period, correction.Field, correction.RowId, correction.Value, correction.Reason.Trim(), original));
+            var reason = string.IsNullOrWhiteSpace(correction.Reason) ? null : correction.Reason.Trim();
+            report.Corrections.Add(new(report.Period, correction.Field, correction.RowId, correction.Value, reason, original));
             ReportMapping.Set(owner, target.TargetPath, target.IsZincOxide ? correction.Value * 65.38 / (65.38 + 15.999) : correction.Value);
             changedPaths.Add(path);
             if (target.IsZincOxide) changedPaths.Add(path[..^3] + "Zn");

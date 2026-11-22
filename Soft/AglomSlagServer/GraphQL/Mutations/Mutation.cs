@@ -66,8 +66,9 @@ public partial class Mutation(SlagModeCalculationService slagCalcService, AglomC
     public Task<CalcVariantOutput> CreateProjectVariant(int sourceVariantId, string name) =>
         slagModeService.CreateProjectVariantAsync(sourceVariantId, name);
 
-    public Task<CalcVariantOutput> CreateManualBaseVariant(int sourceVariantId, string name, int expectedSourceVersion) =>
-        slagModeService.CreateManualBaseVariantAsync(sourceVariantId, name, expectedSourceVersion);
+    public Task<CalcVariantOutput> CreateManualBaseVariant(int sourceVariantId, string name, int expectedSourceVersion,
+        ScenarioSnapshotV1? snapshot = null, CalculationSnapshotV1? calculation = null) =>
+        slagModeService.CreateManualBaseVariantAsync(sourceVariantId, name, expectedSourceVersion, snapshot, calculation);
 
     public async Task<bool> DeleteCalcVariant(int variantId, int? expectedVersion = null) =>
         await slagModeService.DeleteCalcVariantAsync(variantId, expectedVersion);

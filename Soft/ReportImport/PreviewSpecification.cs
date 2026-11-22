@@ -44,7 +44,8 @@ public static class PreviewSpecification
             },
             corrections = new
             {
-                requestField = "corrections", maxCount = ImportCorrections.MaxCount, maxReasonLength = 1000,
+                requestField = "corrections", maxCount = ImportCorrections.MaxCount,
+                reasonRequired = false, maxReasonLength = ImportCorrections.MaxReasonLength,
                 scalarField = "scalars.path", materialFields = new[] { "Amount", "Composition.<composition.field>" },
                 rowId = "materials.rowId", units = "same as specification; ZnO is oxide mass %, not elemental Zn",
                 fields = new[] { "period", "field", "rowId", "value", "reason" }

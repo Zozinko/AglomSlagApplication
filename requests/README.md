@@ -151,7 +151,7 @@ $savedAglo = (.\requests\Invoke-GraphQL.ps1 -Operation SaveAglomCalculation -Acc
 | [AddCalcVariant](operations/AddCalcVariant.graphql) | input:CalcVariantInput!, components:[ComponentVariantInput!] | сервер назначает текущего владельца; input.userId игнорируется |
 | [UpdateCalcVariant](operations/UpdateCalcVariant.graphql) | variantId, expectedVersion, input, components | полностью заменяет поля доступного обычного варианта, владелец/время создания сохраняются; чужой/отсутствующий → null |
 | [CreateProjectVariant](operations/CreateProjectVariant.graphql) | sourceVariantId, name | создаёт независимый проект; ParentId — непосредственный источник, frozen baseline наследуется |
-| [CreateManualBaseVariant](operations/CreateManualBaseVariant.graphql) | sourceVariantId, expectedSourceVersion, name | создаёт редактируемую базовую копию импортного периода с привязкой к оригиналу |
+| [CreateManualBaseVariant](operations/CreateManualBaseVariant.graphql) | sourceVariantId, expectedSourceVersion, name, необязательные snapshot и calculation | сохраняет дочернюю копию импортного или ручного базового варианта вместе с переданными правками |
 | [DeleteCalcVariant](operations/DeleteCalcVariant.graphql) | variantId, expectedVersion | чужой/отсутствующий → false, состав удаляется каскадно, родитель с детьми → REFERENCE_CONFLICT |
 
 Ссылки на componentId должны быть доступны пользователю, иначе `FORBIDDEN`; отсутствующая печь → `REFERENCE_NOT_FOUND`. Компоненты уникальны внутри варианта. `components:[]` допустим для хранения/очистки, но непригоден для расчёта. Изменение возвращает актуальную печь, включая смену bfId. Время `saveTime` сохраняется в UTC и стабильно после update/restart; прежние записи с неизвестным временем имеют null, новые полные demo SlagMode — фиксированное время 08.11.2026 UTC.
@@ -200,8 +200,9 @@ curl --fail-with-body http://localhost:5000/api/imports \
 Сервер принимает исходный файл вместе с правками, самостоятельно разбирает его
 и повторно проверяет весь выбранный набор; предпросмотр остаётся в браузере.
 
-Каждая правка содержит `period`, `field`, `value`, непустую `reason` (до 1000
-символов) и для материала — `rowId`. Имена чувствительны к регистру. Scalar-поля
+Каждая правка содержит `period`, `field`, `value` и для материала — `rowId`.
+Поле `reason` необязательно. Строка с причиной может содержать до 1000 символов,
+краевые пробелы удаляются. Имена полей чувствительны к регистру. Scalar-поля
 берутся из `GET /api/imports/specification → scalars.path`, например
 `Blast.PressureAti`. Для материала `rowId` берётся из `materials.rowId`, а `field`
 равен `Amount` либо `Composition.<composition.field>`, например
@@ -217,10 +218,11 @@ ID владельца, печь, месяц документа, названия
 `IMPORT_REQUEST_INVALID`. Оставшиеся ошибки исходника блокируют весь набор.
 Сервер сохраняет исходные байты и ячейки, а в `report.Corrections` — отдельно
 `Period`, `Field`, `RowId`, `OriginalValue`, `Value`, `Reason`. В snapshot
-исправленные показатели имеют происхождение `userInput`, причины и отдельный
-`importCorrections`, а не статус измерения. Предыдущие оригиналы не меняются.
-Повтор с теми же исходными данными и правками использует прежний вариант;
-изменение исправления или его причины для принятого месяца даёт
+исправленные показатели имеют происхождение `userInput`, а список правок
+хранится в `importCorrections`. Пропущенная причина, `null`, пустая строка и
+строка из одних пробелов сохраняются как `null` и считаются равными при повторе.
+Повтор с теми же исходными данными и правками использует прежний вариант.
+Изменение исправления или его причины для принятого месяца даёт
 `IMPORT_MONTH_CONFLICT`. Без правок и с `corrections=[]` прежний контракт повтора
 сохраняется.
 

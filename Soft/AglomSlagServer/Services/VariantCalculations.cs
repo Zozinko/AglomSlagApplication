@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AglomSlagServer.Errors;
 using SlagModeSolver;
 using SlagModeSolver.DTOs.Periods;
@@ -31,5 +32,28 @@ internal static class VariantCalculations
         // edits can retain it; changed physics clears it without a hidden recalculation.
         return previous?.ModelVersion == ReferencePeriodCalculator.ModelVersion &&
             previous.InputHash == ReferencePeriodCalculator.ComputeInputHash(snapshot) ? previousJson : null;
+    }
+
+    public static string? ForCopy(ScenarioSnapshotV1 snapshot, CalculationSnapshotV1? incoming, string? previousJson)
+    {
+        var calculation = Read(ForSave(snapshot, incoming, previousJson));
+        if (calculation is null) return null;
+
+        // The physical hash ignores provenance. Keep the calculation's input
+        // and numeric results, and use the server-built source and audit.
+        var result = JsonNode.Parse(calculation.ResultJson)!.AsObject();
+        var inputs = result.Last(x => x.Key.Equals("inputSnapshot", StringComparison.OrdinalIgnoreCase)).Value!.AsObject();
+        ReplaceProperty(inputs, "source", JsonSerializer.SerializeToNode(snapshot.Source, JsonSerializerOptions.Web));
+        ReplaceProperty(inputs, "values", JsonSerializer.SerializeToNode(snapshot.Values, JsonSerializerOptions.Web));
+        ReplaceProperty(result, "inputSnapshot", inputs);
+        calculation.ResultJson = result.ToJsonString();
+        return JsonSerializer.Serialize(calculation, VariantSnapshots.Json);
+    }
+
+    private static void ReplaceProperty(JsonObject owner, string name, JsonNode? value)
+    {
+        var aliases = owner.Select(x => x.Key).Where(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var alias in aliases) owner.Remove(alias);
+        owner[name] = value;
     }
 }

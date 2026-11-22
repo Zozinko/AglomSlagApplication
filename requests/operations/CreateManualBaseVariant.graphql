@@ -1,8 +1,15 @@
-mutation CreateManualBaseVariant($sourceVariantId: Int!, $expectedSourceVersion: Int!, $name: String!) {
-  createManualBaseVariant(sourceVariantId: $sourceVariantId, expectedSourceVersion: $expectedSourceVersion, name: $name) {
+mutation CreateManualBaseVariant(
+  $sourceVariantId: Int!, $expectedSourceVersion: Int!, $name: String!,
+  $snapshot: ScenarioSnapshotV1Input, $calculation: CalculationSnapshotV1Input
+) {
+  createManualBaseVariant(
+    sourceVariantId: $sourceVariantId, expectedSourceVersion: $expectedSourceVersion,
+    name: $name, snapshot: $snapshot, calculation: $calculation
+  ) {
     revision variantId userId bfId variantName calcDate saveTime isImport parentId
     snapshotJson
-    snapshot { schemaVersion periodKind oreAmountMode source { sourceVariantId sourceRevision } }
+    snapshot { schemaVersion periodKind oreAmountMode source { sourceVariantId sourceRevision comparisonBaseVariantId comparisonBaseRevision } }
+    calculation { modelVersion inputHash resultJson }
     blastFurnace { bfId bfName }
   }
 }

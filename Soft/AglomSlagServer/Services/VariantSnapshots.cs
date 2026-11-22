@@ -110,6 +110,38 @@ internal static class VariantSnapshots
         }
     }
 
+    public static void PreserveCopyProvenance(ScenarioSnapshotV1 original, ScenarioSnapshotV1 draft)
+    {
+        const string sourcePrefix = "sourceValues.";
+        const string baselinePrefix = "baseline.";
+        var pathComparer = StringComparer.OrdinalIgnoreCase;
+        draft.Values.RemoveAll(x => x.Path.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase));
+        var current = draft.Values.ToLookup(x => x.Path, pathComparer);
+        var archived = original.Values.Where(x => x.Path.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        var archivedPaths = archived.Select(x => x.Path).ToHashSet(pathComparer);
+
+        foreach (var value in original.Values)
+        {
+            if (value.Path.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!value.Path.StartsWith(baselinePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!current.Contains(value.Path)) draft.Values.Add(value);
+                continue;
+            }
+            if (current[value.Path].Any(x => x.Origin == value.Origin && x.Value == value.Value && x.Reason == value.Reason)) continue;
+
+            // An edit can replace an active reading. Keep the original reading
+            // under sourceValues, where later copies keep the earliest archive.
+            var archivedPath = sourcePrefix + value.Path[baselinePrefix.Length..];
+            if (archivedPaths.Add(archivedPath)) archived.Add(new ValueProvenanceV1
+            {
+                Path = archivedPath, Origin = value.Origin, Value = value.Value, Reason = value.Reason,
+                ExtensionData = value.ExtensionData
+            });
+        }
+        draft.Values.AddRange(archived);
+    }
+
     public static void ProjectLegacyColumns(CalcVariant target, ScenarioSnapshotV1 snapshot)
     {
         var b = snapshot.Baseline; var project = snapshot.ProjectInputs;

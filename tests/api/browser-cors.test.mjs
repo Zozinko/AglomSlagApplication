@@ -78,6 +78,8 @@ test('WEB-01: import specification is versioned pure map metadata with stable ma
   assert.equal(response.status, 200); assert.equal(response.headers.get('access-control-allow-origin'), allowed);
   const spec = await response.json();
   assert.equal(spec.version, 'mmk-dp1-preview.v1');
+  assert.equal(spec.corrections.reasonRequired, false);
+  assert.equal(spec.corrections.maxReasonLength, 1000);
   assert.equal(spec.scalars.find(x => x.path === 'HotMetalTemperatureC').row, 51);
   assert.equal(spec.scalars.find(x => x.path === 'HotMetalTemperatureC').unit, 'C');
   assert.equal(spec.materials.length, 22);
