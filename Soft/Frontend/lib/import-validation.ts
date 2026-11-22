@@ -128,8 +128,8 @@ function validateDeclaredProxy(report: Report, spec: ImportSpecification) {
 function applyProxy(report: Report, spec: ImportSpecification) {
   const rowId = spec.constants.screeningsRowId;
   const ores = report.basePeriod.ironOreMaterials;
-  const target = ores.find(material => material.rowId === rowId)!;
-  if (!((target.amount ?? 0) > 0)) return;
+  const target = ores.find(material => material.rowId === rowId);
+  if (!target || !((target.amount ?? 0) > 0)) return;
   const prefix = `IronOreMaterials[${rowId}].Composition.`;
   const fields = spec.materials.find(material => material.rowId === rowId)!.composition;
   const originals = report.cellSources.filter(source => source.field.startsWith(prefix) && source.origin === 'source');

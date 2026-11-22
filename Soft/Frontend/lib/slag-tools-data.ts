@@ -1,41 +1,7 @@
 import { pairFromTab, reportRows, validateDocument } from '../../AglomSlagServer/wwwroot/export-formats.js';
-import { openSlagTab, type SlagTab } from './slag-draft';
+import { openSlagTab, type SavedSlagTab as SlagTab } from './slag-draft';
 import type { SlagVariant } from './slag-types';
-import type { Variant, WorkspaceApi } from './workspace-api';
-
-type TreeRow = { variant: Variant; depth: number; externalParent: number | null };
-
-export function variantTree(items: Variant[]): TreeRow[] {
-  const ids = new Set(items.map(item => item.variantId));
-  const children = new Map<number, Variant[]>();
-  const roots: Variant[] = [];
-  for (const item of items) {
-    if (item.parentId === null || !ids.has(item.parentId)) roots.push(item);
-    else {
-      const branch = children.get(item.parentId) ?? [];
-      branch.push(item);
-      children.set(item.parentId, branch);
-    }
-  }
-  const result: TreeRow[] = [];
-  const visited = new Set<number>();
-  function append(root: Variant) {
-    const stack = [{ variant: root, depth: 0 }];
-    while (stack.length) {
-      const { variant, depth } = stack.pop()!;
-      if (visited.has(variant.variantId)) continue;
-      visited.add(variant.variantId);
-      const externalParent = variant.parentId != null && !ids.has(variant.parentId) ? variant.parentId : null;
-      result.push({ variant, depth, externalParent });
-      const branch = children.get(variant.variantId) ?? [];
-      for (let index = branch.length - 1; index >= 0; index--) stack.push({ variant: branch[index], depth: depth + 1 });
-    }
-  }
-  roots.forEach(append);
-  // Metadata with an unexpected cyclic relation remains visible.
-  items.forEach(append);
-  return result;
-}
+import type { WorkspaceApi } from './workspace-api';
 
 export type HistoryEntry = {
   variantId: number;

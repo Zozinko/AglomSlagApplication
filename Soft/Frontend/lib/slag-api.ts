@@ -1,4 +1,5 @@
-import type { ComponentGuide, SlagVariant } from './slag-types';
+import { typedInput } from '../../AglomSlagServer/wwwroot/api.js';
+import type { CalculationSnapshot, ComponentGuide, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
 import type { WorkspaceApi } from './workspace-api';
 
 const brief = 'variantId revision userId bfId calcDate saveTime variantName isImport parentId';
@@ -23,11 +24,21 @@ export async function readSlagVariant(api: WorkspaceApi, id: number) {
   return calcVariantById;
 }
 
-export async function createManualBaseVariant(api: WorkspaceApi, id: number, name: string, version: number) {
+export async function addSlagVariant(api: WorkspaceApi, input: SlagSaveInput & { userId: number }) {
+  const { addCalcVariant } = await graph<{ addCalcVariant: SlagVariant }>(api,
+    `mutation($input:CalcVariantInput!){addCalcVariant(input:$input,components:[]){${full}}}`,
+    { input: typedInput('CalcVariantInput', { isImport: false, ...input }) }
+  );
+  return addCalcVariant;
+}
+
+export async function createManualBaseVariant(api: WorkspaceApi, id: number, version: number,
+  draft: { variantName: string; snapshot: SlagSnapshot; calculation?: CalculationSnapshot }) {
   const { createManualBaseVariant } = await graph<{ createManualBaseVariant: SlagVariant }>(
-    api, `mutation($id:Int!,$name:String!,$version:Int!){
-      createManualBaseVariant(sourceVariantId:$id,name:$name,expectedSourceVersion:$version){${full}}
-    }`, { id, name, version }
+    api, `mutation($id:Int!,$name:String!,$version:Int!,$snapshot:ScenarioSnapshotV1Input,$calculation:CalculationSnapshotV1Input){
+      createManualBaseVariant(sourceVariantId:$id,name:$name,expectedSourceVersion:$version,snapshot:$snapshot,calculation:$calculation){${full}}
+    }`, { id, name: draft.variantName, version, snapshot: typedInput('ScenarioSnapshotV1Input', draft.snapshot),
+      calculation: typedInput('CalculationSnapshotV1Input', draft.calculation) }
   );
   return createManualBaseVariant;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type SubmitEvent, type SyntheticEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type SubmitEvent, type SyntheticEvent } from 'react';
 import { numberInput, unitLabel } from '../../AglomSlagServer/wwwroot/state.js';
 import { importDiagnostics, importForm, readImportReceipt, type ImportCorrection, type ImportDiagnostic, type ImportReceipt, type ImportRequest } from '../lib/import-api';
 import {
@@ -20,8 +20,10 @@ type Props = {
   onOpenVariants?: (ids: number[]) => void;
 };
 type LoadedFile = Awaited<ReturnType<typeof readReportFile>> & { file: File; spec: ImportSpecification };
-type DraftField = { target: CorrectionTarget; value: string; initialValue: string; reason: string };
-type Edit = { period: string; fields: DraftField[] };
+type DraftField = {
+  target: CorrectionTarget; required: boolean; value: string; initialValue: string; reason: string; initialReason: string;
+};
+type Edit = { period: string; needsSource: boolean; fields: DraftField[] };
 type Failure = { message: string; details: ImportDiagnostic[] };
 type Pending = 'read' | 'send' | null;
 
@@ -30,10 +32,15 @@ const showNumber = (value: number | null) => value === null ? '—' : formatNumb
 const issueCount = (issues: Issue[]) => issues.filter(issue => issue.severity === 'Blocking').length;
 const groupLabel = (target: CorrectionTarget) => [target.material, target.label].filter(Boolean).join(' · ');
 const matches = (correction: ImportCorrection, target: CorrectionTarget) => correction.field === target.field && correction.rowId === target.rowId;
+const sourceIssues = new Set(['MissingProvenance', 'MissingFormulaCache', 'ExcelCellError', 'InvalidNumericCell']);
 const templates = {
   xlsx: '/import-templates/monthly-control.xlsx',
   json: '/import-templates/monthly-2008-01.json',
 };
+
+function RequiredMark() {
+  return <span className="import-required" aria-hidden="true"> *</span>;
+}
 
 function ValuesTable({ report, spec, targets, original, corrections }: {
   report: Report; spec: ImportSpecification; targets: CorrectionTarget[]; original: Report; corrections: ImportCorrection[];
@@ -108,7 +115,7 @@ function PreviewValues({ report, spec, targets, original, corrections }: {
 
 function IssueList({ issues, report, targets, onEdit, disabled }: {
   issues: Issue[]; report: Report | null; targets: CorrectionTarget[];
-  onEdit: (targets: CorrectionTarget[]) => void; disabled: boolean;
+  onEdit: (targets: CorrectionTarget[], issue: Issue) => void; disabled: boolean;
 }) {
   if (!issues.length) return null;
   return (
@@ -125,7 +132,7 @@ function IssueList({ issues, report, targets, onEdit, disabled }: {
             {editable.length > 0 && (
               <>
                 <div className="import-source">{editable.map(target => target.label).join(', ')}</div>
-                <button type="button" disabled={disabled} onClick={() => onEdit(editable)}>
+                <button type="button" disabled={disabled} onClick={() => onEdit(editable, issue)}>
                   {editable.length === 1 ? `Исправить «${editable[0].label}»` : 'Исправить поля'}
                 </button>
               </>
@@ -143,7 +150,7 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [bfId, setBfId] = useState<number | null>(null);
-  const [proxy, setProxy] = useState(false);
+  const [proxy, setProxy] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [corrections, setCorrections] = useState<ImportCorrection[]>([]);
@@ -154,6 +161,8 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
   const operation = useRef<AbortController | null>(null);
   const sending = useRef(false);
   const editor = useRef<HTMLFormElement>(null);
+  const requiredHintId = useId();
+  const editHintId = useId();
   const locked = disabled || pending === 'send';
 
   useEffect(() => () => {
@@ -171,8 +180,9 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
   )) ?? [], [loaded, corrections, proxy]);
   const allowed = previews.filter(month => !issueCount(month.issues)).map(month => month.period);
   const periods = allowed.filter(period => selected.includes(period));
+  const selectedBlocked = selected.filter(period => !allowed.includes(period));
   const canConfirm = !locked && !pending && bfId !== null && furnaces.some(furnace => furnace.bfId === bfId)
-    && periods.length > 0 && !edit;
+    && periods.length > 0 && !selectedBlocked.length && !edit;
 
   function invalidate() {
     setConfirmed(false);
@@ -197,7 +207,6 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
     setEdit(null);
     setEditError('');
     setOpenPeriods([]);
-    setProxy(false);
     invalidate();
     setReadingName(file?.name ?? '');
     setPending(file ? 'read' : null);
@@ -219,18 +228,30 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
     }
   }
 
-  function startEdit(month: MonthPreview, editTargets: CorrectionTarget[]) {
+  function startEdit(month: MonthPreview, editTargets: CorrectionTarget[], issue?: Issue) {
     if (!loaded || !month.report) return;
     const original = month.report;
+    const spec = loaded.spec;
+    let requiredTargets = editTargets;
+    if (issue?.code === 'OreRateMismatch') requiredTargets = [];
+    if (issue?.code === 'MissingChemicalAnalysis') {
+      // A missing individual reading needs a value. Analysis-wide checks allow a choice of readings.
+      const missingFields = issue.missingFields?.filter(field => field !== 'IronAnalysis' && field !== 'CompleteAnalysis');
+      const namedTargets = issueTargets({ ...issue, missingFields, source: '' }, original, editTargets);
+      requiredTargets = editTargets.filter(target => namedTargets.includes(target) || fieldValue(original, target, spec) === null);
+    }
     setConfirmed(false);
     setEditError('');
     setEdit({
       period: month.period,
+      needsSource: Boolean(issue && sourceIssues.has(issue.code)),
       fields: editTargets.map(target => {
         const previous = corrections.find(correction => correction.period === month.period && matches(correction, target));
-        const value = previous?.value ?? fieldValue(original, target, loaded.spec);
+        const value = previous?.value ?? fieldValue(original, target, spec);
         const initialValue = value === null ? '' : String(value);
-        return { target, value: initialValue, initialValue, reason: previous?.reason ?? '' };
+        const initialReason = previous?.reason ?? '';
+        const required = requiredTargets.includes(target);
+        return { target, required, value: initialValue, initialValue, reason: initialReason, initialReason };
       }),
     });
   }
@@ -239,20 +260,22 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
     event.preventDefault();
     if (!loaded || !edit || locked) return;
     try {
-      const edited = edit.fields.flatMap(({ target, value, initialValue, reason }): ImportCorrection[] => {
-        if (!reason.trim() && value.trim() === initialValue) return [];
+      const edited = edit.fields.flatMap(({ target, value, initialValue, reason, initialReason }): ImportCorrection[] => {
+        const trimmedReason = reason.trim();
+        if (value.trim() === initialValue && trimmedReason === initialReason && !(edit.needsSource && initialValue)) return [];
         const parsed = numberInput(value);
         if (parsed === null || parsed < 0 || target.unit.endsWith('%') && parsed > 100) {
           throw new Error(`${target.label}: ${target.unit.endsWith('%') ? 'введите число от 0 до 100.' : 'введите неотрицательное число.'}`);
         }
-        if (!reason.trim() || reason.trim().length > loaded.spec.corrections.maxReasonLength) {
-          throw new Error(`${target.label}: укажите причину исправления.`);
+        if (trimmedReason && reason.length > loaded.spec.corrections.maxReasonLength) {
+          throw new Error(`${target.label}: причина исправления должна содержать не более ${loaded.spec.corrections.maxReasonLength} символов.`);
         }
         return [{
-          period: edit.period, field: target.field, ...(target.rowId ? { rowId: target.rowId } : {}), value: parsed, reason: reason.trim(),
+          period: edit.period, field: target.field, ...(target.rowId ? { rowId: target.rowId } : {}), value: parsed,
+          ...(trimmedReason ? { reason: trimmedReason } : {}),
         }];
       });
-      if (!edited.length) throw new Error('Введите значение и причину хотя бы одного исправления.');
+      if (!edited.length) throw new Error('Введите значение хотя бы одного исправления.');
       const next = corrections.filter(correction => correction.period !== edit.period || !edited.some(item =>
         item.field === correction.field && item.rowId === correction.rowId)).concat(edited);
       if (next.filter(item => item.period === edit.period).length > loaded.spec.corrections.maxCount) {
@@ -274,7 +297,12 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
   }
 
   function setAssumption(value: boolean) {
-    setSelected(periods);
+    if (!value && loaded && periods.length) {
+      const newlyBlocked = loaded.months.filter(month => periods.includes(month.period) && issueCount(validateMonth(
+        month, loaded.spec, corrections.filter(correction => correction.period === month.period), false, loaded.format,
+      ).issues)).map(month => month.period);
+      setOpenPeriods(current => [...new Set([...current, ...newlyBlocked])]);
+    }
     setProxy(value);
     invalidate();
   }
@@ -323,27 +351,32 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
   return (
     <section className="card import-workspace" aria-labelledby="report-import-title">
       <h2 id="report-import-title">Импорт месячного отчёта</h2>
-      <div className="toolbar import-toolbar">
+      <div className="import-toolbar import-templates">
         <a href={templates.xlsx} download>Скачать шаблон XLSX</a>
         <a href={templates.json} download>Скачать шаблон JSON</a>
       </div>
       <p className="muted">Шаблоны содержат заполненные отчёты ДП-1 ММК. Для их импорта примите допущение о составе отсева.</p>
+      <p className="muted" id={requiredHintId}>Знаком * отмечены обязательные поля.</p>
       <fieldset disabled={locked} className="import-controls">
-        <label>Исходный файл XLSX или месячный JSON
-          <input type="file" accept=".xlsx,.json" onChange={chooseFile} />
-        </label>
-        <label>Доменная печь
-          <select value={bfId ?? ''} onChange={event => {
-            setBfId(event.target.value === '' ? null : Number(event.target.value));
-            invalidate();
-          }}>
-            <option value="">Выберите печь</option>
-            {furnaces.map(furnace => <option key={furnace.bfId} value={furnace.bfId}>{furnace.bfName}</option>)}
-          </select>
-        </label>
-        <label className="import-checkbox">
-          <input type="checkbox" checked={proxy} disabled={!loaded} onChange={event => setAssumption(event.target.checked)} />
-          Принять допущение о средневзвешенном составе отсева агломерата
+        <div className="import-fields">
+          <label>
+            <span>Исходный файл XLSX или месячный JSON<RequiredMark /></span>
+            <input type="file" accept=".xlsx,.json" required aria-describedby={requiredHintId} onChange={chooseFile} />
+          </label>
+          <label>
+            <span>Доменная печь<RequiredMark /></span>
+            <select value={bfId ?? ''} required aria-describedby={requiredHintId} onChange={event => {
+              setBfId(event.target.value === '' ? null : Number(event.target.value));
+              invalidate();
+            }}>
+              <option value="">Выберите печь</option>
+              {furnaces.map(furnace => <option key={furnace.bfId} value={furnace.bfId}>{furnace.bfName}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="import-checkbox import-assumption">
+          <input type="checkbox" checked={proxy} onChange={event => setAssumption(event.target.checked)} />
+          <span>Принять допущение о средневзвешенном составе отсева агломерата</span>
         </label>
       </fieldset>
       {!loaded && pending !== 'read' && <p className="note">До подтверждения файл остаётся в браузере. Для Excel используются сохранённые результаты формул.</p>}
@@ -353,23 +386,26 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
           <p className="note">{loaded.file.name} · {loaded.format === 'xlsx' ? 'XLSX' : 'месячный JSON'} · {loaded.file.size.toLocaleString('ru-RU')} байт</p>
           <div className="toolbar import-toolbar">
             <button type="button" disabled={locked || !allowed.length || periods.length === allowed.length}
-              onClick={() => { setSelected(allowed); invalidate(); }}>Выбрать все</button>
-            <button type="button" disabled={locked || !periods.length}
+              onClick={() => { setSelected([...allowed, ...selectedBlocked]); invalidate(); }}>Выбрать все</button>
+            <button type="button" disabled={locked || !selected.length}
               onClick={() => { setSelected([]); invalidate(); }}>Снять выбор</button>
-            <span role="status">Выбрано {periods.length} из {allowed.length} доступных. Заблокировано {previews.length - allowed.length}.</span>
+            <span role="status">
+              Выбрано {periods.length} из {allowed.length} доступных. Заблокировано {previews.length - allowed.length}.
+              {selectedBlocked.length > 0 && ` Среди выбранных заблокировано ${selectedBlocked.length}. Исправьте данные или снимите выбор.`}
+            </span>
           </div>
           <ul className="import-periods">
             {previews.map((month, index) => {
               const blocked = issueCount(month.issues);
-              const checked = periods.includes(month.period);
+              const checked = selected.includes(month.period);
               const monthCorrections = corrections.filter(correction => correction.period === month.period);
               const original = loaded.months[index].report;
               return (
                 <li key={month.period} className="import-period">
                   <label className="import-checkbox">
-                    <input type="checkbox" checked={checked} disabled={locked || blocked > 0}
+                    <input type="checkbox" checked={checked} disabled={locked || (blocked > 0 && !checked)}
                       onChange={event => {
-                        setSelected(event.target.checked ? [...periods, month.period] : periods.filter(period => period !== month.period));
+                        setSelected(event.target.checked ? [...selected, month.period] : selected.filter(period => period !== month.period));
                         invalidate();
                       }} />
                     {month.period}
@@ -382,7 +418,7 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
                     {openPeriods.includes(month.period) && (
                       <div className="import-period-details">
                         <IssueList issues={month.issues} report={month.report} targets={targets}
-                          onEdit={editTargets => startEdit(month, editTargets)} disabled={locked} />
+                          onEdit={(editTargets, issue) => startEdit(month, editTargets, issue)} disabled={locked} />
                         {monthCorrections.length > 0 && (
                           <div>
                             <h4>Исправления</h4>
@@ -392,7 +428,9 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
                                 const target = targets.find(item => matches(correction, item))!;
                                 return (
                                   <li key={target.path}>
-                                    <span>{groupLabel(target)} · {showNumber(correction.value)} {unitLabel(target.unit)} · {correction.reason}</span>
+                                    <span>{groupLabel(target)} · {showNumber(correction.value)} {unitLabel(target.unit)}
+                                      {correction.reason && ` · ${correction.reason}`}
+                                    </span>
                                     <button type="button" disabled={locked} onClick={() => startEdit(month, [target])}>Изменить</button>
                                     <button type="button" disabled={locked} onClick={() => removeCorrection(correction)}>Удалить исправление</button>
                                   </li>
@@ -416,8 +454,8 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
       {loaded && edit && (
         <form ref={editor} className="import-edit" onSubmit={checkEdits} aria-label={`Исправления за ${edit.period}`}>
           <h3>Исправления за {edit.period}</h3>
-          <p className="muted">Для каждого изменённого показателя введите значение и причину.</p>
-          {edit.fields.map(({ target, value, reason }, index) => {
+          <p className="muted" id={editHintId}>Значения со знаком * обязательны для импорта. Причину указывать необязательно.</p>
+          {edit.fields.map(({ target, required, value, reason }, index) => {
             const original = loaded.months.find(month => month.period === edit.period)?.report;
             const coordinate = original ? sourceAddress(sourceFor(original, target)) : '';
             const update = (field: 'value' | 'reason', next: string) => setEdit(current => current && ({
@@ -427,7 +465,11 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
               <fieldset key={target.path} className="import-edit-field" disabled={locked}>
                 <legend>{groupLabel(target)} · {unitLabel(target.unit)}</legend>
                 <p className="import-source">{coordinate || 'Адрес исходной ячейки не указан'}</p>
-                <label>Значение<input inputMode="decimal" value={value} onChange={event => update('value', event.target.value)} /></label>
+                <label>
+                  <span>Значение{required && <RequiredMark />}</span>
+                  <input inputMode="decimal" value={value} aria-required={required} aria-describedby={required ? editHintId : undefined}
+                    onChange={event => update('value', event.target.value)} />
+                </label>
                 <label>Причина исправления<input value={reason} maxLength={loaded.spec.corrections.maxReasonLength}
                   onChange={event => update('reason', event.target.value)} /></label>
               </fieldset>
@@ -442,8 +484,9 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
       )}
       {loaded && (
         <label className="import-checkbox import-confirm">
-          <input type="checkbox" checked={confirmed && canConfirm} disabled={!canConfirm} onChange={event => setConfirmed(event.target.checked)} />
-          Подтверждаю выбранные периоды, печь и допущения. Отправить исходный файл и исправления на сервер для проверки и сохранения.
+          <input type="checkbox" checked={confirmed && canConfirm} disabled={!canConfirm} required aria-describedby={requiredHintId}
+            onChange={event => setConfirmed(event.target.checked)} />
+          <span>Подтверждаю выбранные периоды, печь и допущения. Отправить исходный файл и исправления на сервер для проверки и сохранения.<RequiredMark /></span>
         </label>
       )}
       <div className="toolbar import-toolbar">
@@ -458,13 +501,14 @@ export function ImportWorkspace({ request, furnaces, disabled = false, onCancel,
             <ul className="issue-list">
               {failure.details.map((detail, index) => {
                 const month = previews.find(item => item.period === detail.period);
-                const editable = month?.report ? issueTargets({
+                const issue: Issue = {
                   ...detail, source: detail.source ?? undefined, missingFields: detail.missingFields ?? undefined, severity: 'Blocking',
-                }, month.report, targets) : [];
+                };
+                const editable = month?.report ? issueTargets(issue, month.report, targets) : [];
                 return (
                   <li key={index}>
                     {[detail.period, detail.source, detail.message].filter(Boolean).join(' · ')}
-                    {month && editable.length > 0 && <button type="button" disabled={locked} onClick={() => startEdit(month, editable)}>Исправить поля</button>}
+                    {month && editable.length > 0 && <button type="button" disabled={locked} onClick={() => startEdit(month, editable, issue)}>Исправить поля</button>}
                   </li>
                 );
               })}

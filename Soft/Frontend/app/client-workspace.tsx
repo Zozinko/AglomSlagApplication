@@ -17,6 +17,7 @@ const sections = {
 } as const;
 
 type Section = keyof typeof sections;
+const sessionEndedNotice = 'Сессия завершилась. Войдите снова.';
 
 function currentSection(): Section {
   const section = new URLSearchParams(window.location.search).get('section');
@@ -37,7 +38,8 @@ type LoginProps = {
 function Login({ ready, pending, notice, onLogin }: LoginProps) {
   return (
     <main>
-      <section className="login card" aria-labelledby="login-title">
+      {!ready && <p className="login card" role="status">Восстанавливаем сессию…</p>}
+      <section className="login card" aria-labelledby="login-title" hidden={!ready}>
         <h1 id="login-title">Инженерное рабочее место</h1>
         <form method="post" onSubmit={onLogin} aria-busy={pending}>
           <label>
@@ -105,18 +107,33 @@ export function ClientWorkspace() {
   const sessionActive = useRef(false);
 
   useEffect(() => {
+    let active = true;
     function readSection() { setSection(currentSection()); }
+    async function restoreSession() {
+      try {
+        await api.restoreSession();
+      } catch {
+        if (active) setNotice(sessionEndedNotice);
+      }
+      if (!active) return;
+      const restored = api.user;
+      sessionActive.current = restored !== null;
+      setUser(restored);
+      setReady(true);
+    }
+
     readSection();
     window.addEventListener('popstate', readSection);
     const unsubscribe = api.onReset(() => {
       if (sessionActive.current && action.current !== 'logout') {
-        setNotice('Сессия завершилась. Войдите снова.');
+        setNotice(sessionEndedNotice);
       }
       sessionActive.current = false;
       setUser(null);
     });
-    setReady(true);
+    void restoreSession();
     return () => {
+      active = false;
       unsubscribe();
       window.removeEventListener('popstate', readSection);
     };
@@ -143,7 +160,7 @@ export function ClientWorkspace() {
 
   async function login(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (action.current) return;
+    if (!ready || action.current) return;
 
     const form = event.currentTarget;
     const credentials = new FormData(form);

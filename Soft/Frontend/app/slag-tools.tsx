@@ -2,16 +2,17 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { csv, reportRows, scenarioDocument, xlsx } from '../../AglomSlagServer/wwwroot/export-formats.js';
+import { HistoryTree } from './history-tree';
 import { ImportWorkspace } from './import-workspace';
 import { SlagOrigin } from './slag-origin';
 import { SlagResults } from './slag-results';
 import type { SlagActionsContext, SlagRecordsContext } from './slag-workspace';
-import { operationError, type SlagTab } from '../lib/slag-draft';
+import { operationError, type SavedSlagTab as SlagTab } from '../lib/slag-draft';
 import { displayField } from '../lib/slag-fields';
 import { requestErrorCode } from '../lib/request-error';
 import {
   archiveInputRows, basePrintRows, exportPair, historyTab, readScenarioFile, readVariantHistory,
-  restoreScenarios, variantTree, type ExportKind, type ExportMode, type HistoryEntry,
+  restoreScenarios, type ExportKind, type ExportMode, type HistoryEntry,
 } from '../lib/slag-tools-data';
 import type { VariantQueryFilters, WorkspaceApi } from '../lib/workspace-api';
 import './slag-tools.css';
@@ -58,7 +59,8 @@ type RecordProps = SlagRecordsContext & { active?: boolean; filters?: VariantQue
 
 export function SlagAllRecords({ result, furnaceNames, openVariant, active = true, filters }: RecordProps) {
   const [open, setOpen] = useState(false);
-  const rows = open ? variantTree(result.items) : [];
+  const items = open ? result.items.map(variant => ({ id: variant.variantId, parentId: variant.parentId,
+    name: variant.variantName, variant })) : [];
   const filterText = filters && [
     filters.bfId != null && (furnaceNames.get(filters.bfId) ?? `Печь ${filters.bfId}`),
     filters.isImport != null && (filters.isImport ? 'Импортные оригиналы' : 'Ручные записи'),
@@ -72,21 +74,15 @@ export function SlagAllRecords({ result, furnaceNames, openVariant, active = tru
       <Modal title="Все сохранённые записи" full visible={open && active} onDismiss={() => setOpen(false)}>
         {open && <>
           {filterText && <p className="slag-note">{filterText}</p>}
-          {rows.length === 0 ? <p>Сохранённых записей по выбранным фильтрам нет.</p> : (
-            <ul className="slag-tools-tree" aria-label="Дерево вариантов">
-              {rows.map(({ variant, depth, externalParent }) => (
-                <li key={variant.variantId} style={{ paddingInlineStart: `min(${Math.min(depth, 12)}rem, ${depth * 2}vw)` }}>
-                  <button type="button" className="record" onClick={() => { setOpen(false); openVariant(variant.variantId); }}>
-                    <strong>{variant.variantName}</strong>
-                    <small>{furnaceNames.get(variant.bfId) ?? `Печь ${variant.bfId}`} · {variant.calcDate.slice(0, 10)}
-                      {' · '}ID {variant.variantId} · версия {variant.revision} · владелец {variant.userId}
-                      {' · '}{variant.isImport ? 'Импортный оригинал' : 'Ручная запись'}</small>
-                    {depth > 0 && <small>Родитель {variant.parentId}</small>}
-                    {externalParent != null && <small>Родитель {externalParent} вне текущего списка</small>}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {items.length === 0 ? <p>Сохранённых записей по выбранным фильтрам нет.</p> : (
+            <HistoryTree items={items} label="Дерево вариантов"
+              onSelect={id => { setOpen(false); openVariant(id); }} details={({ variant }, externalParent) => <>
+                <small>{furnaceNames.get(variant.bfId) ?? `Печь ${variant.bfId}`} · {variant.calcDate.slice(0, 10)}
+                  {' · '}ID {variant.variantId} · версия {variant.revision} · владелец {variant.userId}
+                  {' · '}{variant.isImport ? 'Импортный оригинал' : 'Ручная запись'}</small>
+                {variant.parentId != null && <small>Родитель {variant.parentId}
+                  {externalParent != null && ' вне текущего списка'}</small>}
+              </>} />
           )}
         </>}
       </Modal>

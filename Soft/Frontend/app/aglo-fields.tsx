@@ -1,7 +1,41 @@
-import { useId } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { chargeFields, cokeAshFields, cokeFields, fluxFields, fluxTypes, parameterFields,
   type AgloDraft, type AgloInputErrors } from '../lib/aglo-input';
 import { agloComponentColumns, agloTotals, type AgloResult } from '../lib/aglo-api';
+
+export type AgloTab = 'input' | 'results';
+
+export function AgloTabs({ selected, select, input, results, resultsTab }: {
+  selected: AgloTab;
+  select: (tab: AgloTab) => void;
+  input: ReactNode;
+  results: ReactNode;
+  resultsTab?: Ref<HTMLButtonElement>;
+}) {
+  const id = useId();
+  const tabs = [
+    { key: 'input', label: 'Ввод', panel: input },
+    { key: 'results', label: 'Результаты', panel: results },
+  ] as const;
+
+  return <>
+    <div className="aglo-tabs" role="tablist" aria-label="Данные расчёта">
+      {tabs.map(({ key, label }) => <button key={key} id={`${id}-${key}-tab`} type="button" role="tab"
+        ref={key === 'results' ? resultsTab : undefined} aria-selected={selected === key}
+        aria-controls={`${id}-${key}`} tabIndex={selected === key ? 0 : -1} onClick={() => select(key)}
+        onKeyDown={event => {
+          const next = event.key === 'Home' ? 'input' : event.key === 'End' ? 'results'
+            : event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? (key === 'input' ? 'results' : 'input') : null;
+          if (next === null) return;
+          event.preventDefault();
+          select(next);
+          document.getElementById(`${id}-${next}-tab`)?.focus();
+        }}>{label}</button>)}
+    </div>
+    {tabs.map(({ key, panel }) => <div key={key} id={`${id}-${key}`} role="tabpanel"
+      aria-labelledby={`${id}-${key}-tab`} tabIndex={0} hidden={selected !== key}>{panel}</div>)}
+  </>;
+}
 
 type FieldProps = {
   label: string;

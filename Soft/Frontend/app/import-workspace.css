@@ -4,18 +4,57 @@
 }
 
 .import-workspace .import-toolbar {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: .55rem .9rem;
   margin: .75rem 0;
 }
 
+.import-templates a {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  padding: 8px 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.import-templates a:hover {
+  border-color: var(--accent);
+  background: #f1faf8;
+}
+
+.import-templates a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.import-required {
+  color: var(--danger, #9d2429);
+  font-weight: 600;
+}
+
 .import-workspace .import-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: .85rem;
   min-width: 0;
   padding: 0;
   border: 0;
+}
+
+.import-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .85rem;
+}
+
+.import-fields > label {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: start;
 }
 
 .import-controls input,
@@ -36,6 +75,22 @@
   flex: 0 0 auto;
   width: auto;
   margin: 0;
+}
+
+.import-workspace .import-assumption {
+  flex-wrap: nowrap;
+  align-items: center;
+  font-size: 1rem;
+}
+
+.import-workspace .import-assumption input {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--accent);
+}
+
+.import-workspace .import-confirm {
+  flex-wrap: nowrap;
 }
 
 .import-workspace .import-periods,
@@ -116,6 +171,11 @@
   flex-wrap: wrap;
   gap: .4rem;
   margin-bottom: .5rem;
+}
+
+.import-corrections li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .import-workspace .import-edit-field {

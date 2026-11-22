@@ -13,12 +13,21 @@ const body = options => JSON.parse(options.body);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 
-function client(handler, now) {
+function client(handler, now, getSessionStorage) {
   const calls = [];
-  const api = createApi({ now, fetchImpl: async (path, options) => {
+  const api = createApi({ now, getSessionStorage, fetchImpl: async (path, options) => {
     calls.push({ path, options }); return handler(path, options, calls.length);
   } });
   return { api, calls };
+}
+
+function tabStorage() {
+  const entries = new Map();
+  return {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key)
+  };
 }
 
 test('WEB-01 transport: credentials remain in memory; user copy and reset subscription expose no tokens', async () => {
@@ -28,6 +37,7 @@ test('WEB-01 transport: credentials remain in memory; user copy and reset subscr
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { assert.fail('memory transport must not use localStorage'); } });
   try {
     const { api, calls } = client(() => loginResponse(pair()));
+    await api.restoreSession();
     assert.equal(api.user, null); let resets = 0;
     const unsubscribe = api.onReset(() => resets++);
     const user = await api.login('user@example.invalid', 'password');
@@ -120,6 +130,69 @@ test('WEB-01 transport: a stale read/refresh and logout cannot overwrite a new a
     pending.resolve(operation === 'refresh' ? loginResponse(pair('stale', -1)) : response({ data: { logout: true, blastFurnaces: [] } }));
     await rejection; assert.equal(api.user.userId, -2, operation);
   }
+});
+
+test('FE-AUTH-RELOAD-01: a stale login, refresh or logout cannot change the saved account', async t => {
+  for (const [operation, lateResponse] of [
+    ['login', () => loginResponse(pair('stale'))],
+    ['refresh', () => loginResponse(pair('stale'))],
+    ['refresh denial', authFailure],
+    ['logout', () => response({ data: { logout: true } })]
+  ]) await t.test(operation, async () => {
+    const storage = tabStorage();
+    const pending = deferred();
+    const now = () => Date.parse('2026-01-01T00:00:00Z');
+    const newAccount = pair('new', -2);
+    const { api } = client((path, options) => {
+      const { variables } = body(options);
+      if (variables?.input?.email === 'old') return loginResponse(pair('old'));
+      if (variables?.input?.email === 'new') return loginResponse(newAccount);
+      return pending.promise;
+    }, now, () => storage);
+    await api.login('old', 'pass');
+
+    const stale = operation === 'login' ? api.login('delayed', 'pass')
+      : operation === 'logout' ? api.logout() : api.refresh();
+    const rejected = assert.rejects(stale, { code: 'ACCOUNT_CHANGED' });
+    assert.equal(storage.getItem('aglomslag.session'), null);
+    await api.login('new', 'pass');
+    pending.resolve(lateResponse());
+    await rejected;
+
+    assert.deepEqual(api.user, newAccount.user);
+    assert.deepEqual(JSON.parse(storage.getItem('aglomslag.session')), newAccount);
+  });
+});
+
+test('FE-AUTH-RELOAD-01: logout keeps storage empty if a pending refresh succeeds or revocation fails', async () => {
+  const storage = tabStorage();
+  const rotation = deferred(), revocation = deferred();
+  const now = () => Date.parse('2026-01-01T00:00:00Z');
+  const { api, calls } = client((path, options) => {
+    const { variables, query } = body(options);
+    if (variables?.input?.email) return loginResponse(pair());
+    if (variables?.input?.refreshToken) return rotation.promise;
+    assert.match(query, /logout/);
+    assert.equal(options.headers.get('Authorization'), 'Bearer access');
+    return revocation.promise;
+  }, now, () => storage);
+  await api.login('old', 'pass');
+  assert.ok(storage.getItem('aglomslag.session'));
+
+  const refresh = api.refresh();
+  const reload = createApi({ now, getSessionStorage: () => storage, fetchImpl: () => assert.fail('replayed refresh') });
+  await reload.restoreSession();
+  assert.equal(reload.user, null);
+  const logout = api.logout();
+  assert.equal(calls.length, 3);
+
+  rotation.resolve(loginResponse(pair('rotated')));
+  await refresh;
+  assert.equal(storage.getItem('aglomslag.session'), null);
+  revocation.resolve(response({ message: 'unavailable' }, 500));
+  await assert.rejects(logout, { code: 'REQUEST_FAILED' });
+  assert.equal(api.user, null);
+  assert.equal(storage.getItem('aglomslag.session'), null);
 });
 
 test('WEB-01 typed inputs: numeric/camel enums, names, nulls and known values survive while extensions are omitted', () => {

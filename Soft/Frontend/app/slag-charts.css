@@ -1,0 +1,52 @@
+.slag-plot-canvas { min-width: 0; }
+.slag-plot-hint { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.slag-plot-frame { position: relative; }
+.slag-plot {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.slag-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slag-plot text { font-size: 12px; fill: var(--ink); }
+.slag-plot-series { animation: slag-plot-appear 220ms ease-out; }
+.slag-plot-series polyline { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.slag-plot-series[data-selected="true"] polyline { stroke-width: 4; }
+.slag-plot .slag-plot-series-label {
+  paint-order: stroke;
+  stroke: white;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  font-weight: 700;
+}
+.slag-plot-selected-point { pointer-events: none; }
+.slag-plot-tooltip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 2px 8px;
+  max-width: calc(50% - 12px);
+  width: max-content;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--curve-color);
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 3px 12px #172d4029;
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  transform: translate(9px, calc(-100% - 8px));
+}
+.slag-plot-tooltip strong { grid-column: 1 / -1; }
+.slag-plot-tooltip[data-side="left"] { transform: translate(calc(-100% - 9px), calc(-100% - 8px)); }
+.slag-plot-tooltip[data-below="true"] { transform: translate(9px, 8px); }
+.slag-plot-tooltip[data-side="left"][data-below="true"] { transform: translate(calc(-100% - 9px), 8px); }
+.slag-plot-announcement { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+
+@keyframes slag-plot-appear { from { opacity: .15; } to { opacity: 1; } }
+@media (max-width: 520px) { .slag-plot-tooltip { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .slag-plot-series { animation: none; } }

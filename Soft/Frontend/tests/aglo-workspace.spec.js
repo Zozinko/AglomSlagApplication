@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
+test.use({ timezoneId: 'Asia/Yekaterinburg' });
+
 const origin = 'http://aglo.test';
 const engineer = { userId: 12, userName: 'Инженер', userEmail: 'engineer@example.test', admin: false };
 const admin = { userId: 7, userName: 'Администратор', userEmail: 'admin@example.test', admin: true };
@@ -72,16 +74,22 @@ async function login(page, user = engineer) {
 }
 
 async function openSnapshot(page, name) {
-  await page.getByRole('complementary').getByRole('button', { name: new RegExp(name) }).click();
-  const dialog = page.getByRole('dialog', { name });
-  await expect(dialog.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
-  return dialog;
+  const recent = page.getByRole('complementary').getByRole('button', { name: new RegExp(`^${name}`) });
+  await recent.click();
+  const snapshot = page.getByRole('region', { name, exact: true });
+  await expect(snapshot.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
+  await expect(snapshot.getByRole('heading', { name, exact: true })).toBeFocused();
+  await expect(recent).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return snapshot;
 }
 
-async function save(page, title, name) {
+async function save(page, title, name, initialName) {
   await page.getByRole('button', { name: title, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: title });
-  await dialog.getByRole('textbox').fill(name);
+  const textbox = dialog.getByRole('textbox');
+  if (initialName !== undefined) await expect(textbox).toHaveValue(initialName);
+  if (name !== undefined) await textbox.fill(name);
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
 }
 
@@ -92,6 +100,8 @@ test('Aglo calculates the full input, saves the result and material separately, 
   const writes = [];
   let fail = false;
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date('2026-01-03T12:07:00Z'));
+  const suggestedName = 'Расчёт аглошихты 03.01.2026 17:07';
   await setup(page, 'aglo', (query, vars) => {
     if (query.includes('aglomCalculations(')) return agloPage(rows, vars);
     if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', {
@@ -127,75 +137,109 @@ test('Aglo calculates the full input, saves the result and material separately, 
     if (query.includes('componentGuides')) return data('componentGuides', [material]);
   });
   await login(page);
-  const draft = page.locator('.aglo-editor');
+  const draft = page.locator('.aglo-draft');
+  const inputTab = draft.getByRole('tab', { name: 'Ввод' });
+  const resultsTab = draft.getByRole('tab', { name: 'Результаты' });
   const basicity = draft.getByLabel('Основность CaO/SiO₂');
   const calculate = draft.getByRole('button', { name: 'Рассчитать', exact: true });
   const saveHistory = draft.getByRole('button', { name: 'Сохранить историю' });
   const saveMaterial = draft.getByRole('button', { name: 'Сохранить в справочник' });
   await calculate.click();
   await expect(basicity).toHaveAttribute('aria-invalid', 'true');
+  await expect(inputTab).toHaveAttribute('aria-selected', 'true');
   const example = await openSnapshot(page, 'Готовый пример');
   expect(calculated).toEqual([]);
+  fail = true;
   await example.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
+  await expect(example.getByRole('alert')).toHaveText('Сервер не смог выполнить запрос. Повторите попытку.');
+  await expect(example.getByRole('tab', { name: 'Ввод' })).toHaveAttribute('aria-selected', 'true');
+  await expect(example.getByRole('tabpanel', { name: 'Ввод' })).toContainText('1.87');
+  fail = false;
+  await example.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
+  await expect(example.getByRole('tab', { name: 'Результаты' })).toHaveAttribute('aria-selected', 'true');
   await expect(example.getByRole('heading', { name: 'Повторный расчёт' })).toBeVisible();
   await expect(example.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
-  expect(calculated).toEqual([input]);
+  expect(calculated).toEqual([input, input]);
   expect(writes).toEqual([]);
   await example.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
   await calculate.click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  await expect(resultsTab).toBeFocused();
   await expect(saveHistory).toBeEnabled();
   expect(calculated.at(-1)).toEqual(input);
+  await resultsTab.press('ArrowLeft');
+  await expect(inputTab).toBeFocused();
   await basicity.fill('2,001');
-  await expect(page.getByText('Результат устарел.', { exact: false })).toBeVisible();
+  await expect(draft.getByRole('status')).toContainText('Результат устарел.');
+  await resultsTab.click();
+  await expect(draft.getByRole('tabpanel', { name: 'Результаты' }).getByRole('status')).toContainText('Результат устарел.');
   await expect(saveHistory).toBeDisabled();
   await expect(saveMaterial).toBeDisabled();
+  await inputTab.click();
   fail = true;
   await calculate.click();
   await expect(draft.getByRole('alert')).toHaveText('Сервер не смог выполнить запрос. Повторите попытку.');
+  await expect(inputTab).toHaveAttribute('aria-selected', 'true');
   await expect(basicity).toHaveValue('2,001');
   fail = false;
   await calculate.click();
   await save(page, 'Сохранить в справочник', material.componentName);
-  await expect(draft.getByRole('status')).toContainText('сохранён в справочнике');
+  await expect(draft.getByRole('status').filter({ hasText: 'сохранён в справочнике' })).toBeVisible();
+  await expect(saveMaterial).toBeFocused();
   expect(writes).toEqual([]);
-  await save(page, 'Сохранить историю', 'Ветвь B');
-  await expect(draft.getByRole('status')).toContainText('Ветвь B');
+  await save(page, 'Сохранить историю', 'Ветвь B', suggestedName);
+  await expect(draft.getByRole('status').filter({ hasText: 'Ветвь B' })).toBeVisible();
+  await expect(resultsTab).toBeFocused();
   expect(writes[0]).toEqual({ name: 'Ветвь B', input: { ...input, aglomParameters: { ...input.aglomParameters, basicity: 2.001 } },
     calculationReceipt: result.calculationReceipt, parentId: -1 });
+  const original = await openSnapshot(page, 'Готовый пример');
+  await original.getByRole('button', { name: 'Вернуться к черновику' }).click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  await expect(draft.getByRole('heading', { name: 'Результат расчёта' })).toBeVisible();
+  await inputTab.click();
   await basicity.fill('2.1');
   await calculate.click();
-  await save(page, 'Сохранить историю', 'Ветвь C');
-  await expect(draft.getByRole('status')).toContainText('Ветвь C');
+  await save(page, 'Сохранить историю', undefined, suggestedName);
+  await expect(draft.getByRole('status').filter({ hasText: suggestedName })).toBeVisible();
+  expect(writes[1].name).toBe(suggestedName);
   const branch = await openSnapshot(page, 'Ветвь B');
   await branch.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
   await expect(basicity).toHaveValue('2.001');
   await basicity.fill('2.2');
   await calculate.click();
   await save(page, 'Сохранить историю', 'Ветвь D');
-  await expect(draft.getByRole('status')).toContainText('Ветвь D');
+  await expect(draft.getByRole('status').filter({ hasText: 'Ветвь D' })).toBeVisible();
   expect(writes.map(({ parentId }) => parentId)).toEqual([-1, -1, 1]);
   const leaf = await openSnapshot(page, 'Ветвь D');
   await leaf.getByRole('button', { name: 'Переименовать' }).click();
   const rename = page.getByRole('dialog', { name: 'Переименовать расчёт' });
   await rename.getByLabel('Название расчёта').fill('Новая ветвь D');
   await rename.getByRole('button', { name: 'Сохранить', exact: true }).click();
-  const renamedLeaf = page.getByRole('dialog', { name: 'Новая ветвь D' });
-  await renamedLeaf.getByRole('button', { name: 'Удалить', exact: true }).click();
+  const renamedLeaf = page.getByRole('region', { name: 'Новая ветвь D', exact: true });
+  const deleteLeaf = renamedLeaf.getByRole('button', { name: 'Удалить', exact: true });
+  await expect(renamedLeaf.getByRole('button', { name: 'Переименовать' })).toBeFocused();
+  await deleteLeaf.click();
   const remove = page.getByRole('dialog', { name: 'Удалить расчёт' });
   await expect(remove).toContainText('Новая ветвь D');
   await remove.getByRole('button', { name: 'Отмена' }).click();
   await expect(renamedLeaf).toBeVisible();
-  await renamedLeaf.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect(deleteLeaf).toBeFocused();
+  await deleteLeaf.click();
   await remove.getByRole('button', { name: 'Удалить расчёт' }).click();
   await expect(page.getByRole('button', { name: 'Посмотреть всё (3)' })).toBeVisible();
+  await inputTab.click();
   await basicity.fill('2.3');
-  await openSnapshot(page, 'Готовый пример');
+  const readOnly = await openSnapshot(page, 'Готовый пример');
+  await readOnly.getByRole('tab', { name: 'Ввод' }).click();
+  await expect(readOnly.getByRole('tabpanel', { name: 'Ввод' })).toContainText('1.87');
+  await expect(readOnly.getByRole('textbox')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(basicity).toHaveValue('2.3');
   await page.getByRole('link', { name: 'Справочник аглошихты', exact: true }).click();
   await expect(page.getByRole('row', { name: /Тестовый итог/ })).toBeVisible();
   await page.goBack();
   await expect(basicity).toHaveValue('2.3');
+  await resultsTab.click();
   await expect(saveHistory).toBeDisabled();
   const navigation = page.getByRole('navigation', { name: 'Разделы приложения' });
   await expect(navigation.getByRole('link', { name: 'Расчёт аглошихты' })).toHaveAttribute('aria-current', 'page');
@@ -203,49 +247,142 @@ test('Aglo calculates the full input, saves the result and material separately, 
   await expect(navigation.getByRole('link', { name: 'Справочники', exact: true })).toBeInViewport();
 });
 
-test('Aglo paginates the tree, restricts branching by owner, and clears state on logout', async ({ page }) => {
+test('Aglo preserves a draft and an unconfirmed save while a saved snapshot is open', async ({ page }) => {
+  const rows = [row(-1, 'Исходная запись')];
+  const writes = [];
+  await setup(page, 'aglo', (query, vars) => {
+    if (query.includes('aglomCalculations(')) return agloPage(rows, vars);
+    if (query.includes('aglomCalculationById(')) {
+      const summary = rows.find(item => item.id === vars.calculationId);
+      return data('aglomCalculationById', { ...summary, input: summary.id === -1 ? input : writes[0].input, result });
+    }
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', rows);
+    if (query.includes('calculateAglom(')) return data('calculateAglom', result);
+    if (query.includes('saveAglomCalculation(')) {
+      writes.push(vars);
+      rows.unshift(row(1, vars.name, vars.parentId));
+      return { data: {} };
+    }
+  });
+  await login(page);
+  const source = await openSnapshot(page, 'Исходная запись');
+  await source.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  const draft = page.locator('.aglo-draft');
+  const basicity = draft.getByLabel('Основность CaO/SiO₂');
+  await basicity.fill('2.35');
+  await draft.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await save(page, 'Сохранить историю', 'Неподтверждённая запись');
+  const unknown = draft.getByRole('alert');
+  await expect(unknown).toContainText('Сервер не подтвердил сохранение «Неподтверждённая запись»');
+  await expect(draft.getByRole('button', { name: 'Сохранить историю' })).toBeDisabled();
+
+  const saved = await openSnapshot(page, 'Неподтверждённая запись');
+  await saved.getByRole('button', { name: 'Вернуться к черновику' }).click();
+  await expect(draft.getByRole('tab', { name: 'Результаты' })).toHaveAttribute('aria-selected', 'true');
+  await expect(unknown).toBeVisible();
+  await draft.getByRole('tab', { name: 'Ввод' }).click();
+  await expect(basicity).toHaveValue('2.35');
+  await draft.getByRole('button', { name: 'История проверена' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Сохранить историю' });
+  await expect(dialog.getByRole('textbox')).toHaveValue('Неподтверждённая запись');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  expect(writes).toHaveLength(1);
+});
+
+test('Aglo paginates and navigates branches on a narrow screen, and clears the workspace on logout', async ({ page }) => {
   const own = row(-1, 'Корень инженера');
-  const rows = [row(101, 'Ветвь инженера', -1), ...Array.from({ length: 99 }, (_, index) => row(100 - index, `Расчёт ${index}`)),
+  const firstBranch = row(101, 'Первая ветвь', own.id);
+  const secondBranch = row(102, 'Вторая ветвь', own.id);
+  const grandchild = row(103, 'Дочерняя версия второй ветви', secondBranch.id);
+  const rows = [firstBranch, secondBranch, grandchild, ...Array.from({ length: 97 }, (_, index) => row(100 - index, `Расчёт ${index}`)),
     own, row(-2, 'Корень администратора', null, admin.userId)];
   const requests = [];
-  await setup(page, 'aglo', (query, vars, user) => {
+  const snapshotReads = [];
+  let releaseRead;
+  const pendingRead = new Promise(resolve => { releaseRead = resolve; });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await setup(page, 'aglo', async (query, vars, user) => {
     const visible = rows.filter(item => user.admin || item.userId === user.userId);
     if (query.includes('aglomCalculations(')) {
       requests.push(vars);
       return agloPage(visible, vars);
     }
-    if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', { ...own, input, result });
-    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', [own, rows[0]]);
+    if (query.includes('aglomCalculationById(')) {
+      snapshotReads.push(vars.calculationId);
+      if (vars.calculationId === firstBranch.id) await pendingRead;
+      const summary = visible.find(item => item.id === vars.calculationId);
+      return data('aglomCalculationById', summary ? { ...summary, input, result } : null);
+    }
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', [own, firstBranch, secondBranch, grandchild]);
     if (query.includes('calculateAglom(')) {
       expect(vars.input).toEqual(input);
       return data('calculateAglom', result);
     }
   });
   await login(page, admin);
+  const draft = page.locator('.aglo-draft');
+  const basicity = draft.getByLabel('Основность CaO/SiO₂');
+  await basicity.fill('3.4');
   const history = page.getByRole('button', { name: 'Посмотреть всё (102)' });
   await expect(page.getByRole('complementary').locator('.record')).toHaveCount(5);
   await history.click();
   const tree = page.getByRole('dialog', { name: 'История аглошихты (102)' });
   await expect(tree.locator('.record')).toHaveCount(102);
   expect(requests).toEqual([{ page: 1, pageSize: 5 }, { page: 1, pageSize: 100 }, { page: 2, pageSize: 100 }]);
-  const index = await tree.locator('li').allTextContents();
-  const rootIndex = index.findIndex(text => text.includes('Корень инженера'));
-  expect(index[rootIndex + 1]).toContain('Ветвь инженера');
+
+  const root = tree.getByRole('button', { name: /^Корень инженера/ });
+  const first = tree.getByRole('button', { name: /^Первая ветвь/ });
+  const second = tree.getByRole('button', { name: /^Вторая ветвь/ });
+  const leaf = tree.getByRole('button', { name: /^Дочерняя версия второй ветви/ });
+  const otherRoot = tree.getByRole('button', { name: /^Корень администратора/ });
+  const [rootBox, firstBox, secondBox, leafBox] = await Promise.all([root, first, second, leaf].map(node => node.boundingBox()));
+  expect(firstBox.x).toBeGreaterThan(rootBox.x);
+  expect(secondBox.x).toBe(firstBox.x);
+  expect(leafBox.x).toBeGreaterThan(secondBox.x);
+  expect((await tree.boundingBox()).width).toBe(360);
+  expect(await tree.evaluate(dialog => dialog.scrollWidth - dialog.clientWidth)).toBe(0);
+  expect(await first.locator('xpath=ancestor::li[1]').evaluate(node => [
+    getComputedStyle(node, '::before').borderInlineStartStyle, getComputedStyle(node, '::after').borderBlockStartStyle,
+  ])).toEqual(['solid', 'solid']);
+
+  const toggleRoot = tree.getByRole('button', { name: 'Ветвь «Корень инженера», № -1', exact: true });
+  await toggleRoot.press('Space');
+  await expect(toggleRoot).toHaveAttribute('aria-expanded', 'false');
+  await expect(first).toBeHidden();
+  await expect(leaf).toBeHidden();
+  await expect(otherRoot).toBeVisible();
+  await toggleRoot.press('Enter');
+  await expect(toggleRoot).toHaveAttribute('aria-expanded', 'true');
+  const toggleSecond = tree.getByRole('button', { name: 'Ветвь «Вторая ветвь», № 102', exact: true });
+  await toggleSecond.press('Space');
+  await expect(first).toBeVisible();
+  await expect(leaf).toBeHidden();
+  expect(snapshotReads).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(history).toBeFocused();
   await history.click();
-  await tree.getByRole('button', { name: /Корень инженера/ }).click();
-  const snapshot = page.getByRole('dialog', { name: 'Корень инженера' });
+  await root.press('Enter');
+  await expect(tree).toBeHidden();
+  const snapshot = page.getByRole('region', { name: 'Корень инженера', exact: true });
+  await expect(snapshot.getByRole('heading', { name: 'Корень инженера' })).toBeFocused();
+  await expect(history).toBeVisible();
   await expect(snapshot.getByRole('button', { name: 'Создать дочерний расчёт' })).toBeDisabled();
   await expect(snapshot.getByRole('button', { name: 'Удалить', exact: true })).toBeDisabled();
   await snapshot.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
   await expect(snapshot.getByRole('heading', { name: 'Повторный расчёт' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  const basicity = page.locator('.aglo-editor').getByLabel('Основность CaO/SiO₂');
-  await basicity.fill('3.4');
+  await snapshot.getByRole('button', { name: 'Вернуться к черновику' }).click();
+  await expect(history).toBeFocused();
+  await expect(basicity).toHaveValue('3.4');
+
+  await page.getByRole('complementary').getByRole('button', { name: /^Первая ветвь/ }).click();
+  await expect.poll(() => snapshotReads).toEqual([own.id, firstBranch.id]);
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await login(page);
   await expect(page.getByRole('button', { name: 'Посмотреть всё (101)' })).toBeVisible();
+  const lateResponse = page.waitForResponse(response => response.request().postDataJSON()?.variables?.calculationId === firstBranch.id);
+  releaseRead();
+  await lateResponse;
+  await expect(page.getByRole('region', { name: firstBranch.name, exact: true })).toHaveCount(0);
   await expect(basicity).toBeEmpty();
 });
 
@@ -311,7 +448,7 @@ test('catalogs enforce permissions and recover an interrupted edit without reope
     await editor.getByLabel(name, { exact: true }).fill(value);
   }
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
-  await expect(page.getByRole('row', { name: /Новый материал/ })).toContainText('52.25');
+  await expect(page.getByRole('row', { name: /Новый материал/ })).toContainText('52,25');
   await page.getByRole('button', { name: 'Изменить «Новый материал»' }).click();
   const edit = page.getByRole('dialog', { name: 'Изменить запись' });
   await edit.getByLabel('Название').fill('Переименованный материал');

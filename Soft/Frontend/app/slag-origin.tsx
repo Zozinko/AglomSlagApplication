@@ -42,8 +42,8 @@ export function SlagOrigin({ tab, api, syncUser, openVariant }: {
   const [status, setStatus] = useState<ReportStatus | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { batchId, period } = source;
-  const imported = tab.serverVariant.isImport;
-  const importedCopy = !imported && source.kind === 'manual' && !!(batchId || source.sourceVariantId != null);
+  const imported = !!tab.serverVariant?.isImport;
+  const importedCopy = !imported && source.kind === 'manual' && !!batchId;
 
   useEffect(() => {
     if (!imported || !batchId) return;
@@ -75,7 +75,7 @@ export function SlagOrigin({ tab, api, syncUser, openVariant }: {
         {shownSource.map(key => <div key={key}><dt>{sourceLabels[key]}</dt>
           <dd>{key === 'kind' ? sourceKinds[source.kind] ?? source.kind : fmt(source[key])}</dd></div>)}
       </dl>
-      {openVariant && source.sourceVariantId != null && source.sourceVariantId !== tab.serverVariant.variantId &&
+      {openVariant && source.sourceVariantId != null && source.sourceVariantId !== tab.serverVariant?.variantId &&
         <button type="button" onClick={() => openVariant(source.sourceVariantId!)}>Открыть исходный вариант</button>}
       {shownValues.length > 0 && <div className="table-scroll">
         <table>

@@ -106,11 +106,9 @@
 .slag-results h3, .slag-results p, .slag-results dl { margin: 0; }
 .slag-results > button { justify-self: start; }
 .slag-result-table h3 { margin: 12px 0 6px; }
-.slag-plot { display: block; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 7px; }
-.slag-plot text { font-size: 13px; fill: var(--ink); }
-.slag-chart-legend label { flex-direction: row; align-items: center; }
+.slag-chart-legend label { flex-direction: row; align-items: center; overflow-wrap: anywhere; }
 .slag-chart-legend input { width: auto; }
-.slag-chart-legend label span { width: 14px; height: 4px; }
+.slag-chart-legend svg { flex: none; }
 .slag-zoom, .slag-results .slag-toolbar { align-items: flex-end; margin: 0; }
 .slag-zoom label { width: min(130px, 100%); }
 .slag-dialog { width: min(500px, calc(100% - 24px)); }

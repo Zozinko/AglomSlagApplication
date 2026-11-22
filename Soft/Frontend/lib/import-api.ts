@@ -9,7 +9,7 @@ export type ImportCorrection = {
   field: string;
   rowId?: string;
   value: number;
-  reason: string;
+  reason?: string;
 };
 
 export type ImportReceipt = {

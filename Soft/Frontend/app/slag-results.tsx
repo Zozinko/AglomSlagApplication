@@ -1,8 +1,9 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { bounds, fmt } from '../../AglomSlagServer/wwwroot/state.js';
 import { calculationIsCurrent, fieldValue, type SlagTab } from '../lib/slag-draft';
 import { fieldDefinition } from '../lib/slag-fields';
 import { slagOxides, type Limits, type PolythermPoint } from '../lib/slag-types';
+import './slag-charts.css';
 
 const resultFields = [
   ['balance.oreRate', 'Расход ЖРМ', 'кг/т чугуна'],
@@ -109,57 +110,228 @@ export function SlagResults({ tab, modelVersion }: { tab: SlagTab; modelVersion?
 }
 
 const colors = ['#126e69', '#b96d26', '#537ac4', '#9c59a6', '#9e4a4a', '#658542'];
+const dashes = ['', '8 4', '3 4', '10 4 3 4', '15 5', '4 3 4 7', '12 4 4 4'];
+const axisLabel = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
 type Curve = {
-  key: string; title: string; points: PolythermPoint[]; color: string;
+  key: string; title: string; points: PolythermPoint[]; color: string; dash: string;
   work?: PolythermPoint; t7?: number | null; t25?: number | null;
 };
 type Range = { x0: number; x1: number; y0: number; y1: number };
+type Position = { x: number; y: number };
+type PlotPoint = PolythermPoint & Position;
+type PlotCurve = Curve & { line: PlotPoint[]; samples: PlotPoint[] };
+type Selection = { key: string; index: number; source: 'hover' | 'pointer' | 'keyboard' };
 
 function point(temperatureC: unknown, viscosityPoise: unknown): PolythermPoint | undefined {
   if (finite(temperatureC) && finite(viscosityPoise)) return { temperatureC, viscosityPoise };
 }
 
+function curvePoints(curve: Curve) {
+  return [...curve.points, curve.work, point(curve.t7, 7), point(curve.t25, 25)].filter(p => p !== undefined);
+}
+
+function distanceToSegment(pointer: Position, start: Position, end: Position) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const scale = dx || dy
+    ? Math.min(1, Math.max(0, ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / (dx * dx + dy * dy)))
+    : 0;
+  return Math.hypot(pointer.x - start.x - scale * dx, pointer.y - start.y - scale * dy);
+}
+
+function hitsAt(pointer: Position, curves: PlotCurve[]) {
+  const hits: { key: string; index: number; distance: number }[] = [];
+  for (const curve of curves) {
+    if (!curve.samples.length) continue;
+    let index = 0;
+    let distance = Infinity;
+    for (const [i, sample] of curve.samples.entries()) {
+      const candidate = Math.hypot(pointer.x - sample.x, pointer.y - sample.y);
+      if (candidate >= distance) continue;
+      index = i;
+      distance = candidate;
+    }
+    // A line segment can be selected between samples. The tooltip always resolves to a stored point.
+    const closest = curve.line.slice(1).reduce((best, end, i) =>
+      Math.min(best, distanceToSegment(pointer, curve.line[i], end)), distance);
+    if (closest <= 18) hits.push({ key: curve.key, index, distance: closest });
+  }
+  return hits.sort((a, b) => a.distance - b.distance);
+}
+
 function Plot({ range, curves, primary }: { range: Range; curves: Curve[]; primary: boolean }) {
   const clip = useId();
-  const width = 900, height = 400, left = 85, right = 40, top = 25, bottom = 65;
-  const x = (value: number) => left + (value - range.x0) / (range.x1 - range.x0) * (width - left - right);
-  const y = (value: number) => height - bottom - (value - range.y0) / (range.y1 - range.y0) * (height - bottom - top);
-  const axisLabel = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  const hint = useId();
+  const canvas = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const compact = width < 520;
+  const height = compact ? 310 : 400;
+  const left = compact ? 52 : 75;
+  const right = width - (compact ? 24 : 40);
+  const top = 29;
+  const bottom = height - 59;
+  const x = (value: number) => left + (value - range.x0) / (range.x1 - range.x0) * (right - left);
+  const y = (value: number) => bottom - (value - range.y0) / (range.y1 - range.y0) * (bottom - top);
+  const tickCount = compact ? 3 : 5;
+  const chartLabel = `Политерма вязкости ${primary ? 'первичного' : 'конечного'} шлака`;
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(220, Math.round(entry.contentRect.width))));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const plotted = useMemo(() => {
+    const project = (p: PolythermPoint): PlotPoint => ({ ...p, x: x(p.temperatureC), y: y(p.viscosityPoise) });
+    return curves.map((curve): PlotCurve => {
+      const seen = new Set<string>();
+      const samples = curvePoints(curve).filter(p => {
+        const key = `${p.temperatureC},${p.viscosityPoise}`;
+        if (p.temperatureC < range.x0 || p.temperatureC > range.x1 ||
+          p.viscosityPoise < range.y0 || p.viscosityPoise > range.y1 || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).sort((a, b) => a.temperatureC - b.temperatureC).map(project);
+      return { ...curve, line: curve.points.map(project), samples };
+    });
+  }, [curves, range, width]);
+
+  const activeCurve = plotted.find(curve => curve.key === selection?.key);
+  const activePoint = selection && activeCurve?.samples[selection.index];
+  const labels = plotted.flatMap(curve => {
+    const anchor = curve.samples.at(-1);
+    return anchor ? [{ curve, anchor }] : [];
+  }).sort((a, b) => a.anchor.y - b.anchor.y);
+  const labelStep = Math.min(18, (bottom - top - 20) / Math.max(1, labels.length));
+  const labelLimit = Math.max(10, Math.floor((right - left) * 0.72 / 8));
+  const labelEndLength = Math.floor(labelLimit / 3);
+  let previousLabel = top + 12 - labelStep;
+
+  function selectAt(event: PointerEvent<SVGSVGElement>, source: 'hover' | 'pointer') {
+    if (source === 'hover' && event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const pointer = { x: (event.clientX - rect.left) * width / rect.width, y: (event.clientY - rect.top) * height / rect.height };
+    const hits = pointer.x >= left - 8 && pointer.x <= right + 8 && pointer.y >= top - 8 && pointer.y <= bottom + 8
+      ? hitsAt(pointer, plotted) : [];
+    setSelection(current => {
+      if (!hits.length) return null;
+      const match = hits.findIndex(hit => current?.key === hit.key && current.index === hit.index);
+      if (source === 'hover' && current?.source === 'pointer' && match >= 0) return current;
+      const choice = source === 'pointer' && current?.source === 'pointer' && match >= 0
+        ? hits[(match + 1) % hits.length]
+        : source === 'pointer' && match >= 0 ? hits[match] : hits[0];
+      if (current?.key === choice.key && current.index === choice.index && (current.source === source || source === 'hover')) {
+        return current;
+      }
+      return { key: choice.key, index: choice.index, source };
+    });
+  }
+
+  function startKeyboard() {
+    const curve = plotted.find(item => item.samples.length);
+    if (curve) setSelection({ key: curve.key, index: 0, source: 'keyboard' });
+  }
+
+  function moveKeyboard(event: KeyboardEvent<SVGSVGElement>) {
+    const key = event.key;
+    if (key === 'Escape') {
+      setSelection(null);
+      return;
+    }
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+    event.preventDefault();
+    if (!activeCurve || !activePoint || !selection) {
+      startKeyboard();
+      return;
+    }
+    let curve = activeCurve;
+    let index = selection.index;
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      const available = plotted.filter(item => item.samples.length);
+      const direction = key === 'ArrowUp' ? -1 : 1;
+      curve = available[(available.indexOf(activeCurve) + direction + available.length) % available.length];
+      index = curve.samples.reduce((best, sample, i) =>
+        Math.abs(sample.x - activePoint.x) < Math.abs(curve.samples[best].x - activePoint.x) ? i : best, 0);
+    } else if (key === 'Home' || key === 'End') {
+      index = key === 'Home' ? 0 : curve.samples.length - 1;
+    } else {
+      index = Math.max(0, Math.min(curve.samples.length - 1, index + (key === 'ArrowLeft' ? -1 : 1)));
+    }
+    setSelection({ key: curve.key, index, source: 'keyboard' });
+  }
 
   return (
-    <svg className="slag-plot" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Политерма вязкости ${primary ? 'первичного' : 'конечного'} шлака`}>
-      <defs><clipPath id={clip}><rect x={left} y={top} width={width - left - right} height={height - top - bottom} /></clipPath></defs>
-      {Array.from({ length: 6 }, (_, index) => {
-        const xt = range.x0 + (range.x1 - range.x0) * index / 5;
-        const yt = range.y0 + (range.y1 - range.y0) * index / 5;
-        return <g key={index}>
-          <path d={`M${left},${y(yt)}H${width - right} M${x(xt)},${top}V${height - bottom}`} stroke="#dce5e9" />
-          <text x={left - 12} y={y(yt) + 4} textAnchor="end">{axisLabel.format(yt)}</text>
-          <text x={x(xt)} y={height - bottom + 25} textAnchor="middle">{axisLabel.format(xt)}</text>
-        </g>;
-      })}
-      <path d={`M${left},${top}V${height - bottom}H${width - right}`} stroke="#637587" fill="none" />
-      <text x={width / 2} y={height - 12} textAnchor="middle">Температура, °C</text>
-      <text x={left} y={16}>Вязкость, пуаз</text>
-      <g clipPath={`url(#${clip})`}>
-        {!primary && [7, 25].map(level => <g key={level}>
-          <path d={`M${left},${y(level)}H${width - right}`} stroke="#93a5b0" strokeDasharray="5 5" />
-          <text x={left + 5} y={y(level) - 5}>{level} пуаз</text>
-        </g>)}
-        {curves.map(({ key, title, points, color, work, t7, t25 }) => (
-          <g key={key}>
-            <polyline points={points.map(p => `${x(p.temperatureC)},${y(p.viscosityPoise)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} />
-            {points.length === 1 && <circle cx={x(points[0].temperatureC)} cy={y(points[0].viscosityPoise)} r={3} fill={color} />}
-            {work && <circle cx={x(work.temperatureC)} cy={y(work.viscosityPoise)} r={5} fill={color} stroke="white">
-              <title>{title} · {fmt(work.temperatureC)} °C · {fmt(work.viscosityPoise)} пуаз</title>
-            </circle>}
-            {([ [t7, 7], [t25, 25] ] as const).map(([temperature, level]) => finite(temperature) &&
-              <path key={level} d={`M${x(temperature) - 4},${y(level) - 4}l8,8m-8,0l8,-8`} stroke={color} strokeWidth={2} />)}
+    <div className="slag-plot-canvas" ref={canvas}>
+      <p className="slag-plot-hint" id={hint}>Выберите точку наведением или касанием. Повторное нажатие на пересечении переключает кривую. Стрелки ← → выбирают точку, ↑ ↓ меняют кривую.</p>
+      <div className="slag-plot-frame" onPointerLeave={() => setSelection(current => current?.source === 'hover' ? null : current)}>
+        <svg className="slag-plot" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={chartLabel}
+          aria-describedby={hint} tabIndex={0} onKeyDown={moveKeyboard}
+          onFocus={event => {
+            if (event.currentTarget.matches(':focus-visible') && !activePoint) startKeyboard();
+          }}
+          onBlur={() => setSelection(current => current?.source === 'keyboard' ? null : current)}
+          onPointerMove={event => selectAt(event, 'hover')} onPointerUp={event => {
+            if (event.button === 0) selectAt(event, 'pointer');
+          }}>
+          <defs><clipPath id={clip}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
+          {Array.from({ length: tickCount + 1 }, (_, index) => {
+            const xt = range.x0 + (range.x1 - range.x0) * index / tickCount;
+            const yt = range.y0 + (range.y1 - range.y0) * index / tickCount;
+            return <g key={index}>
+              <path d={`M${left},${y(yt)}H${right} M${x(xt)},${top}V${bottom}`} stroke="#dce5e9" />
+              <text x={left - 7} y={y(yt) + 4} textAnchor="end">{axisLabel.format(yt)}</text>
+              <text x={x(xt)} y={bottom + 24} textAnchor={index === tickCount && compact ? 'end' : 'middle'}>{axisLabel.format(xt)}</text>
+            </g>;
+          })}
+          <path d={`M${left},${top}V${bottom}H${right}`} stroke="#637587" fill="none" />
+          <text x={width / 2} y={height - 12} textAnchor="middle">Температура, °C</text>
+          <text x={left} y={16}>Вязкость, пуаз</text>
+          <g clipPath={`url(#${clip})`}>
+            {!primary && [7, 25].map(level => <g key={level}>
+              <path d={`M${left},${y(level)}H${right}`} stroke="#93a5b0" strokeDasharray="5 5" />
+              <text x={left + 5} y={y(level) - 5}>{level} пуаз</text>
+            </g>)}
+            {plotted.map(({ key, line, color, dash, work, t7, t25 }) => (
+              <g key={key} className="slag-plot-series" data-selected={activeCurve?.key === key && !!activePoint}>
+                <polyline points={line.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke={color} strokeDasharray={dash || undefined} />
+                {line.length === 1 && <circle cx={line[0].x} cy={line[0].y} r={3} fill={color} />}
+                {work && <circle cx={x(work.temperatureC)} cy={y(work.viscosityPoise)} r={5} fill={color} stroke="white" />}
+                {([ [t7, 7], [t25, 25] ] as const).map(([temperature, level]) => finite(temperature) &&
+                  <path key={level} d={`M${x(temperature) - 4},${y(level) - 4}l8,8m-8,0l8,-8`} stroke={color} strokeWidth={2} />)}
+              </g>
+            ))}
           </g>
-        ))}
-      </g>
-    </svg>
+          {labels.map(({ curve, anchor }, index) => {
+            const textY = Math.max(previousLabel + labelStep, Math.min(anchor.y - 9, bottom - 6 - (labels.length - 1 - index) * labelStep));
+            previousLabel = textY;
+            const title = Array.from(curve.title);
+            return <g key={curve.key}>
+              <title>{curve.title}</title>
+              <text className="slag-plot-series-label" x={right - 5} y={textY} textAnchor="end" style={{ fill: curve.color }}>
+                {title.length > labelLimit
+                  ? `${title.slice(0, labelLimit - labelEndLength - 1).join('')}…${title.slice(-labelEndLength).join('')}`
+                  : curve.title}
+              </text>
+            </g>;
+          })}
+          {activePoint && activeCurve && <circle className="slag-plot-selected-point" cx={activePoint.x} cy={activePoint.y} r={6}
+            fill={activeCurve.color} stroke="white" strokeWidth={2} />}
+        </svg>
+        {activePoint && activeCurve && <div className="slag-plot-tooltip" role="tooltip"
+          style={{ '--curve-color': activeCurve.color, left: `${activePoint.x / width * 100}%`, top: `${activePoint.y / height * 100}%` } as CSSProperties}
+          data-side={activePoint.x < width / 2 ? 'right' : 'left'} data-below={activePoint.y < height / 2}>
+          <strong>{activeCurve.title}</strong>
+          <span>{activePoint.temperatureC} °C</span>
+          <span>{activePoint.viscosityPoise} пуаз</span>
+        </div>}
+      </div>
+      <span className="slag-plot-announcement" role="status">{activePoint && activeCurve && selection?.source === 'keyboard'
+        ? `${activeCurve.title}, ${activePoint.temperatureC} °C, ${activePoint.viscosityPoise} пуаз` : ''}</span>
+    </div>
   );
 }
 
@@ -168,24 +340,23 @@ export function SlagCharts({ tabs, modelVersion }: { tabs: SlagTab[]; modelVersi
   const [hidden, setHidden] = useState(new Set<string>());
   const [zoom, setZoom] = useState<Range | null>(null);
   const [zoomError, setZoomError] = useState('');
-  const curves = tabs.flatMap((tab, index): Curve[] => {
+  const curves = useMemo(() => tabs.flatMap((tab, index): Curve[] => {
     if (!calculationIsCurrent(tab, modelVersion) || !tab.calculation) return [];
     const { finalSlag, primarySlag } = tab.calculation.base;
     const data = primary ? primarySlag : finalSlag;
     if (!data) return [];
-    return [{
-      key: tab.key, title: tab.title, color: colors[index % colors.length],
+    const curve: Curve = {
+      key: tab.key, title: tab.title, color: colors[index % colors.length], dash: dashes[index % dashes.length],
       points: (data.polytherm ?? []).filter(p => finite(p.temperatureC) && finite(p.viscosityPoise)),
       work: primary
         ? point(primarySlag?.startMeltingTemperature, primarySlag?.viscosityAtStart)
         : point(finalSlag?.slagTemperature, finalSlag?.etaAtSlagTemperature),
       t7: primary ? undefined : finalSlag?.tempAt7Poise, t25: primary ? undefined : finalSlag?.tempAt25Poise
-    }];
-  });
-  const visible = curves.filter(curve => !hidden.has(curve.key));
-  const automatic = bounds(visible.map(curve => ({ points: [
-    ...curve.points, ...[curve.work, point(curve.t7, 7), point(curve.t25, 25)].filter(Boolean)
-  ] })));
+    };
+    return curvePoints(curve).length ? [curve] : [];
+  }), [tabs, primary, modelVersion]);
+  const visible = useMemo(() => curves.filter(curve => !hidden.has(curve.key)), [curves, hidden]);
+  const automatic = useMemo(() => bounds(visible.map(curve => ({ points: curvePoints(curve) }))), [visible]);
   const range = zoom ?? automatic;
   const renderValue = (value: ReactNode) => value ?? '—';
 
@@ -221,7 +392,7 @@ export function SlagCharts({ tabs, modelVersion }: { tabs: SlagTab[]; modelVersi
         <button type="submit">Приблизить</button>
       </form>}
       {zoomError && <p className="error" role="alert">{zoomError}</p>}
-      <div className="slag-chart-legend">
+      {curves.length > 0 && <div className="slag-chart-legend" role="group" aria-label="Политермы открытых вариантов">
         {curves.map(curve => <label key={curve.key}>
           <input type="checkbox" checked={!hidden.has(curve.key)} onChange={event => {
             const next = new Set(hidden);
@@ -229,11 +400,14 @@ export function SlagCharts({ tabs, modelVersion }: { tabs: SlagTab[]; modelVersi
             else next.add(curve.key);
             setHidden(next); setZoom(null); setZoomError('');
           }} />
-          <span aria-hidden="true" style={{ background: curve.color }} />{curve.title}
+          <svg aria-hidden="true" width="27" height="8">
+            <path d="M0,4H27" stroke={curve.color} strokeWidth={2.5} strokeDasharray={curve.dash || undefined} />
+          </svg>
+          {curve.title}
         </label>)}
-      </div>
+      </div>}
       {automatic && range ? <>
-        <Plot range={range} curves={visible} primary={primary} />
+        <Plot key={JSON.stringify([primary, range, visible.map(curve => curve.key)])} range={range} curves={visible} primary={primary} />
         <div className="table-scroll"><table>
           <thead><tr><th>Вариант</th>{!primary && <><th>T₇, °C</th><th>T₂₅, °C</th></>}<th>Температура, °C</th><th>Вязкость, пуаз</th></tr></thead>
           <tbody>{visible.map(curve => <tr key={curve.key}><td>{curve.title}</td>

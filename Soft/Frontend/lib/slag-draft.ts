@@ -1,17 +1,17 @@
 import { displayObject, getKnownField, setKnownField, numberInput } from '../../AglomSlagServer/wwwroot/state.js';
 import { requestError, requestErrorCode } from './request-error';
-import type { ComponentGuide, Material, Preset, SlagCalculation, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
+import type { Coefficient, ComponentGuide, Material, Preset, SlagCalculation, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
 
 export type SlagView = 'input' | 'results' | 'charts' | 'origin';
-export type SlagOperation = 'calculate' | 'save' | 'delete' | 'copy';
+export type SlagOperation = 'calculate' | 'save' | 'delete';
 export type FieldIssue = { path?: string; message: string };
 
-export type SlagTab = {
+type SlagTabFields = {
   key: string;
-  serverVariant: SlagVariant;
   title: string;
   draftSnapshot: SlagSnapshot;
   calculation: SlagCalculation | null;
+  calculatedHere?: boolean;
   dirty: boolean;
   stale: boolean;
   editSequence: number;
@@ -22,9 +22,24 @@ export type SlagTab = {
   view: SlagView;
   pending?: SlagOperation;
   conflict?: boolean;
+  saveUnconfirmed?: boolean;
   notice?: string;
-  previewPreset?: Preset;
 };
+
+export type SavedSlagTab = SlagTabFields & { serverVariant: SlagVariant; draft?: undefined };
+export type NewSlagTab = SlagTabFields & { serverVariant: null; draft: { kind: 'new'; bfId: number | null; date: string } };
+type CopySlagTab = SlagTabFields & { serverVariant: null; draft: {
+  kind: 'copy'; sourceVariantId: number; sourceRevision: number; bfId: number; calcDate: string;
+} };
+export type SlagTab = SavedSlagTab | NewSlagTab | CopySlagTab;
+
+export function isSavedSlagTab(tab: SlagTab): tab is SavedSlagTab { return tab.serverVariant !== null; }
+export function isNewSlagTab(tab: SlagTab): tab is NewSlagTab { return tab.draft?.kind === 'new'; }
+export function isCopySlagTab(tab: SlagTab): tab is CopySlagTab { return tab.draft?.kind === 'copy'; }
+
+export function slagTabTitle(tab: SlagTab) {
+  return tab.title.trim() ? tab.title : tab.serverVariant?.variantName ?? (tab.draft?.kind === 'copy' ? 'Копия варианта' : 'Новый вариант');
+}
 
 export { getKnownField as fieldValue };
 
@@ -71,12 +86,34 @@ function localId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
 }
 
-export function openSlagTab(serverVariant: SlagVariant, key = localId()): SlagTab {
+function tabFields(draftSnapshot: SlagSnapshot, title: string, calculation: SlagCalculation | null, key: string): SlagTabFields {
+  return { key, draftSnapshot, title, calculation, dirty: false, stale: false, editSequence: 0, physicalRevision: 0,
+    texts: {}, invalidFields: {}, issues: [], view: 'input' };
+}
+
+export function openSlagTab(serverVariant: SlagVariant, key = localId()): SavedSlagTab {
   const draftSnapshot = serverVariant.snapshotJson ? JSON.parse(serverVariant.snapshotJson) as SlagSnapshot : legacySnapshot(serverVariant);
   if (draftSnapshot?.schemaVersion !== 1 || !draftSnapshot.baseline) throw new Error('Не удалось прочитать снимок периода.');
+  return { ...tabFields(draftSnapshot, serverVariant.variantName, parseCalculation(serverVariant.calculation), key), serverVariant };
+}
+
+export function newSlagTab(): NewSlagTab {
+  const snapshot: SlagSnapshot = {
+    schemaVersion: 1, periodKind: 'base', oreAmountMode: 'kgPerTHm',
+    baseline: { name: '', blast: {}, topGas: {}, hotMetal: {}, slag: {}, coke: { ashComposition: {} }, ironOreMaterials: [], fluxes: [] },
+    coefficients: { coke: [], productivity: [] }, limits: {}, source: { kind: 'manual' }, values: []
+  };
+  return { ...tabFields(snapshot, '', null, localId()), serverVariant: null, draft: { kind: 'new', bfId: null, date: '' } };
+}
+
+export function copySlagTab(source: SlagVariant): CopySlagTab {
+  const original = openSlagTab(source);
+  const snapshot = original.draftSnapshot;
+  snapshot.source = { ...snapshot.source, kind: 'manual', sourceVariantId: source.variantId, sourceRevision: source.revision,
+    comparisonBaseVariantId: null, comparisonBaseRevision: null };
   return {
-    key, serverVariant, draftSnapshot, title: serverVariant.variantName, calculation: parseCalculation(serverVariant.calculation),
-    dirty: false, stale: false, editSequence: 0, physicalRevision: 0, texts: {}, invalidFields: {}, issues: [], view: 'input'
+    ...original, title: `${source.variantName} · копия`, serverVariant: null,
+    draft: { kind: 'copy', sourceVariantId: source.variantId, sourceRevision: source.revision, bfId: source.bfId, calcDate: source.calcDate }
   };
 }
 
@@ -84,28 +121,48 @@ export function calculationIsCurrent(tab: SlagTab, modelVersion?: string) {
   return !!tab.calculation && !tab.stale && (!modelVersion || tab.calculation.modelVersion === modelVersion);
 }
 
-export function calculationInput(tab: SlagTab): SlagSnapshot {
-  const { draftSnapshot, previewPreset } = tab;
-  const snapshot = isProject(draftSnapshot)
-    ? { ...draftSnapshot, periodKind: 'base', oreAmountMode: 'kgPerTHm', projectInputs: null } as const
-    : draftSnapshot;
-  return previewPreset ? { ...snapshot, coefficients: previewPreset.coefficients, limits: previewPreset.limits } : snapshot;
+export function calculationInput(tab: SlagTab, preset?: Preset): SlagSnapshot {
+  const { draftSnapshot } = tab;
+  if (!isProject(draftSnapshot)) return draftSnapshot;
+  const baseline: SlagSnapshot = { ...draftSnapshot, periodKind: 'base', oreAmountMode: 'kgPerTHm', projectInputs: null };
+  return preset ? withReferenceSettings(baseline, preset) : baseline;
 }
 
-export function saveInput(tab: SlagTab, modelVersion?: string): SlagSaveInput & { userId: number } {
-  const { bfId, calcDate } = tab.serverVariant;
-  const calculation = !isProject(tab.draftSnapshot) && calculationIsCurrent(tab, modelVersion) ? tab.calculation : null;
+export function draftInput(tab: SlagTab, modelVersion?: string) {
+  // Without a model lookup, the server can retain an inherited result itself.
+  const calculation = (modelVersion || tab.calculatedHere) && !isProject(tab.draftSnapshot) && calculationIsCurrent(tab, modelVersion)
+    ? tab.calculation : null;
   return {
-    userId: 0, bfId, calcDate, variantName: tab.title, snapshot: tab.draftSnapshot,
+    variantName: tab.title, snapshot: tab.draftSnapshot,
     calculation: calculation ? { modelVersion: calculation.modelVersion, inputHash: calculation.inputHash, resultJson: calculation.resultJson } : undefined
   };
 }
 
-export function markEdited(tab: SlagTab, physical: boolean): SlagTab {
+export function draftCalcDate(date: string) {
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const value = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(value.getTime())) return null;
+  const iso = value.toISOString();
+  return iso.slice(0, 10) === date ? iso : null;
+}
+
+export function saveInput(tab: SavedSlagTab | NewSlagTab, modelVersion?: string): (SlagSaveInput & { userId: number }) | null {
+  const bfId = tab.serverVariant ? tab.serverVariant.bfId : tab.draft.bfId;
+  const calcDate = tab.serverVariant ? tab.serverVariant.calcDate : draftCalcDate(tab.draft.date);
+  return bfId == null || calcDate === null ? null : { ...draftInput(tab, modelVersion), userId: 0, bfId, calcDate };
+}
+
+export function markEdited<T extends SlagTab>(tab: T, physical: boolean): T {
   return {
     ...tab, dirty: true, editSequence: tab.editSequence + 1, physicalRevision: tab.physicalRevision + Number(physical),
     stale: tab.stale || (physical && !!tab.calculation), notice: undefined
   };
+}
+
+export function editDraftMetadata(tab: SlagTab, field: 'bfId' | 'calcDate', value: string): SlagTab {
+  if (!isNewSlagTab(tab)) return tab;
+  const draft = field === 'bfId' ? { ...tab.draft, bfId: value === '' ? null : Number(value) } : { ...tab.draft, date: value };
+  return { ...markEdited(tab, false), draft, issues: tab.issues.filter(issue => issue.path !== field) };
 }
 
 function provenancePath(snapshot: SlagSnapshot, path: string) {
@@ -208,18 +265,36 @@ export function editMaterials(tab: SlagTab, group: 'ironOreMaterials' | 'fluxes'
     invalidFields: shiftRowFields(tab.invalidFields, path, index), issues };
 }
 
-export function applyPreset(tab: SlagTab, preset: Preset): SlagTab {
-  if (tab.serverVariant.isImport || isProject(tab.draftSnapshot)) {
-    return { ...tab, previewPreset: preset, physicalRevision: tab.physicalRevision + 1, stale: !!tab.calculation,
-      issues: [], notice: 'Эталонные настройки применены к расчёту в этой вкладке.' };
-  }
-  const { coefficients, limits } = preset;
-  const isSetting = (path: string) => /^(coefficients|limits)\./.test(path);
-  const clearSettings = (fields: Record<string, string>) => Object.fromEntries(Object.entries(fields).filter(([path]) => !isSetting(path)));
-  return {
-    ...markEdited(tab, true), draftSnapshot: { ...tab.draftSnapshot, coefficients, limits },
-    texts: clearSettings(tab.texts), invalidFields: clearSettings(tab.invalidFields), issues: []
-  };
+function fillCoefficients(saved: Coefficient[], incoming: Coefficient[]) {
+  const missing = new Map(incoming.map(row => [row.key.toLowerCase(), row]));
+  let changed = false;
+  const merged = saved.map(row => {
+    const key = row.key.toLowerCase();
+    const fallback = missing.get(key);
+    missing.delete(key);
+    if (row.value != null || fallback?.value == null) return row;
+    changed = true;
+    return { ...row, value: fallback.value };
+  });
+  return changed || missing.size ? [...merged, ...missing.values()] : saved;
+}
+
+function withReferenceSettings(snapshot: SlagSnapshot, preset: Preset): SlagSnapshot {
+  const { coefficients, limits } = snapshot;
+  const coke = fillCoefficients(coefficients.coke, preset.coefficients.coke);
+  const productivity = fillCoefficients(coefficients.productivity, preset.coefficients.productivity);
+  const missingLimits = Object.entries(preset.limits).filter(([key, fallback]) => fallback != null && getKnownField(limits, key) == null);
+  if (coke === coefficients.coke && productivity === coefficients.productivity && missingLimits.length === 0) return snapshot;
+  const filledLimits = { ...limits };
+  for (const [key, value] of missingLimits) setKnownField(filledLimits, key, value);
+  return { ...snapshot, coefficients: { ...coefficients, version: coefficients.version ?? preset.coefficients.version, coke, productivity }, limits: filledLimits };
+}
+
+export function fillBaseSettings<T extends SlagTab>(tab: T, preset: Preset): T {
+  if (isProject(tab.draftSnapshot)) return tab;
+  const draftSnapshot = withReferenceSettings(tab.draftSnapshot, preset);
+  if (draftSnapshot === tab.draftSnapshot) return tab;
+  return { ...tab, draftSnapshot, physicalRevision: tab.physicalRevision + 1, stale: !!tab.calculation };
 }
 
 export function operationError(error: unknown) {

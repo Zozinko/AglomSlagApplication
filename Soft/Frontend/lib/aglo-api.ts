@@ -136,29 +136,3 @@ export async function loadAgloHistory(api: AgloApi, isCurrent: () => boolean) {
   }
   return { items: [...items.values()], totalCount: first.totalCount };
 }
-
-export function agloTree(items: AgloSummary[]) {
-  const ids = new Set(items.map(item => item.id));
-  const children = new Map<number, AgloSummary[]>();
-  const roots: AgloSummary[] = [];
-  for (const item of items) {
-    if (item.parentId === null || !ids.has(item.parentId)) {
-      roots.push(item);
-    } else {
-      const siblings = children.get(item.parentId) ?? [];
-      siblings.push(item);
-      children.set(item.parentId, siblings);
-    }
-  }
-  const rows: { item: AgloSummary; depth: number }[] = [];
-  const stack = roots.reverse().map(item => ({ item, depth: 0 }));
-  while (stack.length > 0) {
-    const row = stack.pop()!;
-    rows.push(row);
-    const descendants = children.get(row.item.id) ?? [];
-    for (let index = descendants.length - 1; index >= 0; index--) {
-      stack.push({ item: descendants[index], depth: row.depth + 1 });
-    }
-  }
-  return rows;
-}

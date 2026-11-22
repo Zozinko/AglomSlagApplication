@@ -36,14 +36,60 @@ const full = `${brief} snapshotJson calculation { modelVersion inputHash resultJ
   componentVariants { variantId componentId componentName consumption feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content }`;
 const loginDocument = 'mutation($input:LoginInput!){login(input:$input){accessToken accessExpiresAt refreshToken refreshExpiresAt user{userId userName userEmail admin}}}';
 const authCodes = new Set(['AUTH_NOT_AUTHENTICATED']);
+const sessionKey = 'aglomslag.session';
 
-// All credentials live only in this closure. UI state is reset on login/logout/expiry.
-export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), now = () => Date.now() } = {}) {
+function sessionForStorage(value) {
+  if (!value) return null;
+  const { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user } = value;
+  if (typeof accessToken !== 'string' || !accessToken.trim() || typeof refreshToken !== 'string' || !refreshToken.trim()
+    || typeof accessExpiresAt !== 'string' || !Number.isFinite(Date.parse(accessExpiresAt))
+    || typeof refreshExpiresAt !== 'string' || !Number.isFinite(Date.parse(refreshExpiresAt))
+    || !user || !Number.isInteger(user.userId) || (user.userName !== null && typeof user.userName !== 'string')
+    || typeof user.userEmail !== 'string' || !user.userEmail.trim() || typeof user.admin !== 'boolean') return null;
+  const { userId, userName, userEmail, admin } = user;
+  return { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user: { userId, userName, userEmail, admin } };
+}
+
+/** @param {{ fetchImpl?: typeof fetch, now?: () => number, getSessionStorage?: () => Storage }} [options] */
+export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), now = () => Date.now(), getSessionStorage } = {}) {
   let session = null, generation = 0, refreshing = null;
+  let restoration, signingOut = false;
   const resetListeners = new Set();
+  function updateSavedSession(value) {
+    if (!getSessionStorage) return;
+    try {
+      const storage = getSessionStorage();
+      const saved = signingOut ? null : sessionForStorage(value);
+      if (saved && Date.parse(saved.refreshExpiresAt) > now()) storage.setItem(sessionKey, JSON.stringify(saved));
+      else storage.removeItem(sessionKey);
+    } catch {
+      // Browser settings can make storage inaccessible. The in-memory session still works.
+    }
+  }
   function reset() {
-    session = null; generation++; refreshing = null;
+    session = null; generation++; refreshing = null; signingOut = false;
+    updateSavedSession(null);
     for (const listener of resetListeners) listener();
+  }
+  async function readSavedSession() {
+    let saved;
+    try {
+      const raw = getSessionStorage().getItem(sessionKey);
+      if (raw === null) return;
+      saved = sessionForStorage(JSON.parse(raw));
+    } catch {
+      // An unreadable or malformed session cannot be restored.
+    }
+    if (!saved) {
+      updateSavedSession(null);
+      return;
+    }
+    if (Date.parse(saved.refreshExpiresAt) <= now()) {
+      updateSavedSession(null);
+      throw new ApiError('Сессия завершилась. Войдите снова.', 'AUTH_NOT_AUTHENTICATED');
+    }
+    session = saved;
+    if (Date.parse(saved.accessExpiresAt) <= now()) await refresh();
   }
   function unchanged(start) {
     if (start !== generation) throw new ApiError('Аккаунт изменился. Повторите действие.', 'ACCOUNT_CHANGED');
@@ -69,17 +115,28 @@ export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), 
   async function login(email, password) {
     reset(); const start = generation;
     const payload = await send('/graphql', { method: 'POST', body: { query: loginDocument, variables: { input: { email, password } } } }, null, start);
+    unchanged(start);
     session = payload.data.login;
+    updateSavedSession(session);
     return { ...session.user };
   }
   async function refresh() {
     if (refreshing) return refreshing;
     if (!session) throw new ApiError('Войдите в приложение.', 'AUTH_NOT_AUTHENTICATED');
+    if (getSessionStorage && Date.parse(session.refreshExpiresAt) <= now()) {
+      reset();
+      throw new ApiError('Сессия завершилась. Войдите снова.', 'AUTH_NOT_AUTHENTICATED');
+    }
     const start = generation, token = session.refreshToken;
+    // A reload during rotation must not retry a refresh token the server may have consumed.
+    updateSavedSession(null);
     const pending = (async () => {
       try {
         const payload = await send('/graphql', { method: 'POST', body: { query: loginDocument, variables: { input: { refreshToken: token } } } }, null, start);
-        unchanged(start); session = payload.data.login; return { ...session.user };
+        unchanged(start);
+        session = payload.data.login;
+        updateSavedSession(session);
+        return { ...session.user };
       } catch (error) {
         if (start === generation) reset();
         throw error;
@@ -91,7 +148,8 @@ export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), 
   async function request(path, options = {}) {
     const start = generation;
     if (!session) throw new ApiError('Войдите в приложение.', 'AUTH_NOT_AUTHENTICATED');
-    if (Date.parse(session.accessExpiresAt) - now() < 10_000) await refresh();
+    const remaining = Date.parse(session.accessExpiresAt) - now();
+    if (remaining <= 0 || (!getSessionStorage && remaining < 10_000)) await refresh();
     unchanged(start);
     const token = session.accessToken;
     try { return await send(path, options, token, start); }
@@ -112,9 +170,15 @@ export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), 
   return {
     get user() { return session ? { ...session.user } : null; },
     onReset(callback) { resetListeners.add(callback); return () => resetListeners.delete(callback); },
+    restoreSession() {
+      if (!restoration && getSessionStorage && generation === 0) restoration = readSavedSession();
+      return restoration ?? Promise.resolve();
+    },
     login, refresh, request,
     async logout() {
       const start = generation;
+      signingOut = true;
+      updateSavedSession(null);
       try { if (session) await graph('mutation{logout}'); }
       finally { if (start === generation) reset(); }
     },

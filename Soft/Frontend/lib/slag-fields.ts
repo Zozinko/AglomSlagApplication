@@ -1,4 +1,4 @@
-import { fieldValue, operationError, type FieldIssue, type SlagTab } from './slag-draft';
+import { draftCalcDate, fieldValue, operationError, type FieldIssue, type SlagTab } from './slag-draft';
 import { chemistry, slagOxides, type Preset, type SlagSnapshot } from './slag-types';
 import { requestErrorCode } from './request-error';
 
@@ -8,6 +8,8 @@ const percent = (label: string, unit = 'мас. %'): Field => ({ label, unit, mi
 
 const fields: Record<string, Field> = {
   variantName: { label: 'Название записи' },
+  bfId: { label: 'Доменная печь' },
+  calcDate: { label: 'Дата расчёта, UTC' },
   name: { label: 'Название периода' },
   userComment: { label: 'Комментарий' },
   productivityTDay: { label: 'Производительность', unit: 'т/сут', min: 0 },
@@ -43,6 +45,15 @@ const fields: Record<string, Field> = {
 
 const knownKeys = new Map(Object.keys(fields).map(key => [key.toLowerCase(), key]));
 export const limitKeys = ['minViscosity1450', 'normalViscosity1450', 'maxViscosity1450', 'maxGradient7To25', 'maxGradient1400To1500', 'dustFeOPct'] as const;
+
+export function hasStoredReferenceSettings(snapshot: SlagSnapshot) {
+  // The v1 schema requires two groups of 14 coefficients. The calculator
+  // checks their exact keys, so the browser needs no second key catalog.
+  return [snapshot.coefficients.coke, snapshot.coefficients.productivity].every(group =>
+    group.length === 14 && new Set(group.map(row => row.key.trim().toLowerCase())).size === group.length
+    && group.every(row => row.key.trim() && Number.isFinite(row.value)))
+    && limitKeys.every(key => Number.isFinite(fieldValue(snapshot, `limits.${key}`)));
+}
 export const materialGroups = { ironOreMaterials: 'Железорудные материалы', fluxes: 'Флюсы' };
 export const baselineGroups = {
   baseline: ['productivityTDay', 'slagRateKgPerTHm', 'dustKgPerTHm', 'hotMetalTemperatureC'],
@@ -115,7 +126,13 @@ export function validateSlag(tab: SlagTab, snapshot: SlagSnapshot, action: 'calc
   }
   for (const key of limitKeys) requireNumber(`limits.${key}`, false);
 
-  if (action === 'save' && !tab.title.trim()) issues.set('variantName', 'Введите название записи.');
+  if (action === 'save') {
+    if (!tab.title.trim()) issues.set('variantName', 'Введите название записи.');
+    if (tab.draft?.kind === 'new') {
+      if (!Number.isInteger(tab.draft.bfId)) issues.set('bfId', 'Выберите доменную печь.');
+      if (!draftCalcDate(tab.draft.date)) issues.set('calcDate', 'Введите дату расчёта.');
+    }
+  }
 
   const calculation = action === 'calculate';
   if (calculation) {
@@ -174,8 +191,8 @@ export function slagOperationIssues(error: unknown, snapshot: SlagSnapshot): Fie
     return prefix ? `${prefix}.${actual}` : actual;
   }, '');
   if (fieldDefinition(path, snapshot)) return [{ path, message: match[2] }];
-  if (path.startsWith('coefficients')) return [{ message: 'Примените эталонные настройки или заполните все коэффициенты в разделе настроек.' }];
-  if (path === 'limits') return [{ message: 'Укажите границы вязкости в порядке: минимальная, нормальная, максимальная.' }];
+  if (path.startsWith('coefficients')) return [{ message: 'Сервер отклонил коэффициенты расчёта. ' + match[2] }];
+  if (path === 'limits') return [{ message: 'Для расчёта нужна последовательность границ вязкости: минимальная, нормальная, максимальная.' }];
   if (path === 'baseline.ironOreMaterials') return [{ message: 'Суммарный расход железорудных материалов должен быть положительным.' }];
   return [{ message: match[2] }];
 }

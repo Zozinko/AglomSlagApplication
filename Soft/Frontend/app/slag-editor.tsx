@@ -1,20 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { readSlagMaterials } from '../lib/slag-api';
-import { fieldValue, isProject, operationError, type SlagTab } from '../lib/slag-draft';
-import { baselineGroups, fieldDefinition, limitKeys, materialGroups } from '../lib/slag-fields';
-import { chemistry, type ComponentGuide, type Preset } from '../lib/slag-types';
-import type { WorkspaceApi } from '../lib/workspace-api';
+import { fieldValue, isNewSlagTab, isProject, operationError, type NewSlagTab, type SlagTab } from '../lib/slag-draft';
+import { baselineGroups, fieldDefinition, materialGroups } from '../lib/slag-fields';
+import { chemistry, type ComponentGuide } from '../lib/slag-types';
+import type { Furnace, WorkspaceApi } from '../lib/workspace-api';
 
 type EditorProps = {
   tab: SlagTab;
-  preset: Preset | null;
-  presetError: string;
+  furnaces: Furnace[] | null;
   api: WorkspaceApi;
   active?: boolean;
   syncUser: () => void;
-  onPreset: () => void;
-  retryPreset: () => void;
   onEdit: (path: string, value: string, kind: 'number' | 'text' | 'metadata') => void;
+  onMetadata: (field: 'bfId' | 'calcDate', value: string) => void;
   onMaterial: (group: 'ironOreMaterials' | 'fluxes', index?: number, guide?: ComponentGuide) => void;
 };
 
@@ -35,14 +33,13 @@ type FieldProps = {
   path: string;
   kind?: 'number' | 'text' | 'metadata';
   tab: SlagTab;
-  preset?: Preset | null;
   readOnly?: boolean;
   onEdit: EditorProps['onEdit'];
 };
 
-function EditorField({ path, kind = 'number', tab, preset, readOnly, onEdit }: FieldProps) {
+function EditorField({ path, kind = 'number', tab, readOnly, onEdit }: FieldProps) {
   const id = useId();
-  const { label, unit, description } = fieldDefinition(path, tab.draftSnapshot, preset ?? undefined) ?? { label: path };
+  const { label, unit, description } = fieldDefinition(path) ?? { label: path };
   const value = path === 'variantName' ? tab.title : fieldValue(tab.draftSnapshot, path);
   const issue = tab.invalidFields[path] ?? tab.issues.find(item => item.path === path)?.message;
   const attrs = {
@@ -63,6 +60,32 @@ function EditorField({ path, kind = 'number', tab, preset, readOnly, onEdit }: F
       {description && <small id={id + '-desc'}>{description}</small>}
     </label>
   );
+}
+
+function NewVariantMetadata({ tab, furnaces, onMetadata }: {
+  tab: NewSlagTab; furnaces: Furnace[] | null; onMetadata: EditorProps['onMetadata'];
+}) {
+  const id = useId();
+  const furnaceIssue = tab.issues.find(issue => issue.path === 'bfId')?.message;
+  const dateIssue = tab.issues.find(issue => issue.path === 'calcDate')?.message;
+  const saving = tab.pending === 'save';
+  return <>
+    <label className="slag-field"><span id={`${id}-bf-label`}>Доменная печь</span>
+      <select name="bfId" disabled={!furnaces || saving} value={tab.draft.bfId ?? ''}
+        aria-labelledby={`${id}-bf-label`} aria-invalid={furnaceIssue ? true : undefined} aria-describedby={furnaceIssue ? `${id}-bf` : undefined}
+        onChange={event => onMetadata('bfId', event.target.value)}>
+        <option value="">Выберите печь</option>
+        {furnaces?.map(furnace => <option key={furnace.bfId} value={furnace.bfId}>{furnace.bfName}</option>)}
+      </select>
+      {furnaceIssue && <span className="error" id={`${id}-bf`}>{furnaceIssue}</span>}
+    </label>
+    <label className="slag-field"><span id={`${id}-date-label`}>Дата расчёта, UTC</span>
+      <input name="calcDate" type="date" min="0001-01-01" max="9999-12-31" value={tab.draft.date} disabled={saving}
+        aria-labelledby={`${id}-date-label`} aria-invalid={dateIssue ? true : undefined} aria-describedby={dateIssue ? `${id}-date` : undefined}
+        onChange={event => onMetadata('calcDate', event.target.value)} />
+      {dateIssue && <span className="error" id={`${id}-date`}>{dateIssue}</span>}
+    </label>
+  </>;
 }
 
 function MaterialPicker({ api, active, syncUser, onSelect }: { api: WorkspaceApi; active?: boolean; syncUser: () => void; onSelect: (guide: ComponentGuide) => void }) {
@@ -125,12 +148,9 @@ function MaterialPicker({ api, active, syncUser, onSelect }: { api: WorkspaceApi
   );
 }
 
-export function SlagEditor({ tab, preset, presetError, api, active, syncUser, onPreset, retryPreset, onEdit, onMaterial }: EditorProps) {
-  const { draftSnapshot, serverVariant, previewPreset } = tab;
-  const project = isProject(draftSnapshot);
-  const readOnly = serverVariant.isImport || project;
-  const settings = previewPreset ?? draftSnapshot;
-  const settingsTab = previewPreset ? { ...tab, draftSnapshot: { ...draftSnapshot, coefficients: settings.coefficients, limits: settings.limits } } : tab;
+export function SlagEditor({ tab, furnaces, api, active, syncUser, onEdit, onMetadata, onMaterial }: EditorProps) {
+  const { draftSnapshot, serverVariant } = tab;
+  const readOnly = !!serverVariant?.isImport || isProject(draftSnapshot);
   const pathsWithIssues = [...Object.keys(tab.invalidFields), ...tab.issues.map(issue => issue.path ?? '')];
   const hasIssues = (prefix: string) => pathsWithIssues.some(path => path === prefix || path.startsWith(prefix + '.'));
   const group = (prefix: string, keys: readonly string[]) => (
@@ -142,8 +162,9 @@ export function SlagEditor({ tab, preset, presetError, api, active, syncUser, on
   return (
     <div className="slag-editor">
       <div className="slag-fields slag-name">
-        <EditorField path="variantName" kind="metadata" tab={tab} readOnly={serverVariant.isImport} onEdit={onEdit} />
+        <EditorField path="variantName" kind="metadata" tab={tab} readOnly={serverVariant?.isImport} onEdit={onEdit} />
         <EditorField path="baseline.name" kind="text" tab={tab} readOnly={readOnly} onEdit={onEdit} />
+        {isNewSlagTab(tab) && <NewVariantMetadata tab={tab} furnaces={furnaces} onMetadata={onMetadata} />}
       </div>
       <p className="slag-note">Пустое поле означает отсутствие данных. 0 означает известное нулевое значение.</p>
       <Section title="Основные показатели" initiallyOpen hasErrors={baselineGroups.baseline.some(key => hasIssues('baseline.' + key))}>
@@ -191,32 +212,8 @@ export function SlagEditor({ tab, preset, presetError, api, active, syncUser, on
           </div>}
         </Section>
       ))}
-      <Section title="Коэффициенты и диагностические границы" hasErrors={hasIssues('coefficients') || hasIssues('limits')}>
-        {preset
-          ? <><p className="slag-note">{preset.description} · {preset.modelVersion}</p>
-              <button type="button" onClick={onPreset}>Применить эталонные настройки</button></>
-          : presetError
-            ? <><p className="error">{presetError}</p><button type="button" onClick={retryPreset}>Загрузить настройки снова</button></>
-            : <p className="slag-note">Загрузка эталонных настроек…</p>}
-        {previewPreset && <p className="slag-note">Эталонные настройки используются для расчёта в этой вкладке.</p>}
-        {(['coke', 'productivity'] as const).map(name => (
-          <div key={name}>
-            <h3>{name === 'coke' ? 'Расход кокса' : 'Производительность'}</h3>
-            <div className="slag-fields">
-              {settings.coefficients[name].map((item, index) => (
-                <EditorField key={item.key} path={`coefficients.${name}.${index}.value`} tab={settingsTab} preset={preset} readOnly={readOnly} onEdit={onEdit} />
-              ))}
-              {settings.coefficients[name].length === 0 && <p className="slag-note">Коэффициенты не заданы.</p>}
-            </div>
-          </div>
-        ))}
-        <h3>Диагностические границы</h3>
-        <div className="slag-fields">
-          {limitKeys.map(key => <EditorField key={key} path={`limits.${key}`} tab={settingsTab} readOnly={readOnly} onEdit={onEdit} />)}
-        </div>
-      </Section>
       <Section title="Комментарий">
-        <EditorField path="userComment" kind="metadata" tab={tab} readOnly={serverVariant.isImport} onEdit={onEdit} />
+        <EditorField path="userComment" kind="metadata" tab={tab} readOnly={serverVariant?.isImport} onEdit={onEdit} />
       </Section>
     </div>
   );

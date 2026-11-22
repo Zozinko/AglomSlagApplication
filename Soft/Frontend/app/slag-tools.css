@@ -32,19 +32,6 @@
   overflow-wrap: anywhere;
 }
 
-.slag-tools-tree {
-  display: grid;
-  gap: .4rem;
-  padding: 0;
-  list-style: none;
-}
-
-.slag-tools-tree .record {
-  width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .slag-tools-restore fieldset {
   display: grid;
   gap: .75rem;

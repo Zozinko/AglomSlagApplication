@@ -43,6 +43,7 @@ export type VariantPage = {
 export interface WorkspaceApi {
   readonly user: SessionIdentity | null;
   onReset(listener: () => void): () => void;
+  restoreSession(): Promise<void>;
   login(email: string, password: string): Promise<SessionIdentity>;
   logout(): Promise<void>;
   request(path: string, options?: { method?: string; body?: unknown; headers?: HeadersInit }): Promise<unknown>;
@@ -54,5 +55,6 @@ export interface WorkspaceApi {
   listVariants(query: VariantQueryFilters & { page: number; pageSize: number }): Promise<VariantPage>;
 }
 
-// The transport is shared with the HTML client. These types describe the fields selected in api.js.
-export const createApi: () => WorkspaceApi = createLegacyApi;
+export function createApi(): WorkspaceApi {
+  return createLegacyApi({ getSessionStorage: () => window.sessionStorage });
+}
