@@ -1,0 +1,3 @@
+mutation DeleteAgloChargeComponent($componentId: Int!) {
+  deleteAgloChargeComponent(componentId: $componentId)
+}

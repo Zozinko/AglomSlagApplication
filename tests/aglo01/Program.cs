@@ -40,12 +40,19 @@ try
                 context.Add(previousRoot); await context.SaveChangesAsync();
                 context.Add(Row("before seed child", previousRoot.Id)); await context.SaveChangesAsync();
                 var previous = await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c");
+                await context.GetService<IMigrator>().MigrateAsync("20261104130000_SeedAgloDemoCalculations");
+                var beforeCatalog = await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c");
                 await context.Database.MigrateAsync();
                 Check(previous == await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c WHERE \"Id\">0"), "Seed upgrade changed existing user tree");
+                Check(beforeCatalog == await Scalar(database, "SELECT jsonb_agg(to_jsonb(c) ORDER BY \"Id\")::text FROM \"AglomCalculations\" c"), "Charge catalogue migration changed existing calculations");
                 // Existing user tree has served its upgrade check; preserve it for repeat checks below.
             }
             else await context.Database.MigrateAsync(); // Also creates the absent clean database.
-            Check((await context.Database.GetAppliedMigrationsAsync()).SequenceEqual(["20261104120000_InitialAglo", "20261104130000_SeedAgloDemoCalculations"]), "Unexpected Aglo migrations");
+            Check((await context.Database.GetAppliedMigrationsAsync()).SequenceEqual(
+                ["20261104120000_InitialAglo", "20261104130000_SeedAgloDemoCalculations", "20261124034753_AddAgloChargeCatalog"]),
+                "Unexpected Aglo migrations");
+            Check(!await context.AgloChargeComponents.AnyAsync(), "Charge catalogue unexpectedly seeded by migration");
+            Check(!await context.AgloChargeSeedApplications.AnyAsync(), "Charge seed marker unexpectedly set by migration");
             var demos = await context.AglomCalculations.Where(x => x.Id < 0).OrderByDescending(x => x.Id).ToListAsync();
             Check(demos.Count == 2 && demos[0].UserId == -1 && demos[1].UserId == -2 && demos.All(x => x.ParentId is null), "Demo roots/owners differ");
             Check(demos.All(x => x.CreatedAt == new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)), "Demo UTC date differs");

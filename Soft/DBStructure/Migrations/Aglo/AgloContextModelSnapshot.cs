@@ -22,6 +22,37 @@ partial class AgloContextModelSnapshot : ModelSnapshot
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DBStructure.Entities.Aglo.AgloChargeComponent", b =>
+            {
+                b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                b.Property<double>("Al2O3").HasColumnType("double precision");
+                b.Property<double>("CaO").HasColumnType("double precision");
+                b.Property<double>("Cr").HasColumnType("double precision");
+                b.Property<double>("Fe").HasColumnType("double precision");
+                b.Property<double>("FeO").HasColumnType("double precision");
+                b.Property<double>("MgO").HasColumnType("double precision");
+                b.Property<double>("MnO").HasColumnType("double precision");
+                b.Property<string>("Name").IsRequired().HasColumnType("text");
+                b.Property<double>("P").HasColumnType("double precision");
+                b.Property<double>("Pmpp").HasColumnType("double precision");
+                b.Property<double>("S").HasColumnType("double precision");
+                b.Property<double>("SiO2").HasColumnType("double precision");
+                b.Property<double>("TiO2").HasColumnType("double precision");
+                b.Property<double>("Wet").HasColumnType("double precision");
+                b.Property<double>("Zn").HasColumnType("double precision");
+                b.HasKey("Id");
+                b.ToTable("AgloChargeComponents");
+            });
+
+            modelBuilder.Entity("DBStructure.Entities.Aglo.AgloChargeSeedApplication", b =>
+            {
+                b.Property<string>("Id").HasColumnType("text");
+                b.HasKey("Id");
+                b.ToTable("AgloChargeSeedApplications");
+            });
+
             modelBuilder.Entity("DBStructure.Entities.Aglo.AglomCalculation", b =>
             {
                 b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("integer");

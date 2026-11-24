@@ -1,7 +1,9 @@
-import { useId, type ReactNode, type Ref } from 'react';
-import { chargeFields, cokeAshFields, cokeFields, fluxFields, fluxTypes, parameterFields,
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { applyChargeComponent, chargeFields, cokeAshFields, cokeFields, fluxFields, fluxTypes, parameterFields,
   type AgloDraft, type AgloInputErrors } from '../lib/aglo-input';
 import { agloComponentColumns, agloTotals, type AgloResult } from '../lib/aglo-api';
+import type { ChargeComponent } from '../lib/catalog-api';
+import { workspaceRequestError } from '../lib/request-error';
 
 export type AgloTab = 'input' | 'results';
 
@@ -82,9 +84,76 @@ type AgloFieldsProps = {
   errors?: AgloInputErrors;
   change?: (value: AgloDraft) => void;
   addRow?: () => void;
+  chargeCatalog?: { active: boolean; load: () => Promise<ChargeComponent[]> };
 };
 
-export function AgloFields({ draft, errors, change, addRow }: AgloFieldsProps) {
+function AgloChargePicker({ active, load, onSelect }: NonNullable<AgloFieldsProps['chargeCatalog']> & {
+  onSelect: (component: ChargeComponent) => void;
+}) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef(0);
+  const [components, setComponents] = useState<ChargeComponent[] | null>(null);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState('');
+  const component = components?.find(item => String(item.id) === selected);
+
+  useEffect(() => {
+    if (!active) dialog.current?.close();
+    return () => { request.current++; };
+  }, [active]);
+
+  async function read() {
+    const current = ++request.current;
+    setComponents(null);
+    setError('');
+    setSelected('');
+    try {
+      const entries = await load();
+      if (current === request.current) setComponents(entries);
+    } catch (error) {
+      if (current === request.current) setError(workspaceRequestError(error));
+    }
+  }
+
+  function close() {
+    request.current++;
+    dialog.current?.close();
+  }
+
+  return <>
+    <button type="button" disabled={!active} onClick={() => {
+      dialog.current?.showModal();
+      void read();
+    }}>Выбрать из справочника</button>
+    <dialog className="records-dialog aglo-action-dialog" ref={dialog} aria-labelledby={id} onCancel={event => {
+      event.preventDefault();
+      close();
+    }}>
+      <h2 id={id}>Шихтовый компонент из справочника</h2>
+      {!components && !error && <p role="status">Загрузка компонентов…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {components?.length === 0 && <p>Справочник пока пуст.</p>}
+      {!!components?.length && <label>Шихтовый компонент
+        <select value={selected} onChange={event => setSelected(event.target.value)}>
+          <option value="">Выберите компонент</option>
+          {components.map(item => <option key={item.id} value={item.id}>{item.name} · № {item.id}</option>)}
+        </select>
+      </label>}
+      <div className="aglo-actions">
+        <button type="button" onClick={close}>Отмена</button>
+        {error && <button type="button" onClick={() => void read()}>Повторить</button>}
+        <button type="button" className="primary" disabled={!component} onClick={() => {
+          if (!component) return;
+          onSelect(component);
+          close();
+        }}>Подставить компонент</button>
+      </div>
+    </dialog>
+  </>;
+}
+
+export function AgloFields({ draft, errors, change, addRow, chargeCatalog }: AgloFieldsProps) {
   const Grid = change ? 'div' : 'dl';
   return (
     <div className="aglo-fields">
@@ -109,9 +178,13 @@ export function AgloFields({ draft, errors, change, addRow }: AgloFieldsProps) {
         <legend>Компоненты шихты</legend>
         {errors?.charge && <p className="error" role="alert">{errors.charge}</p>}
         {draft.chargeComponents.map((component, index) => {
-          function updateRow(key: keyof typeof component, value: string) {
+          function replaceRow(replacement: typeof component) {
             change?.({ ...draft, chargeComponents: draft.chargeComponents.map(row =>
-              row.rowId === component.rowId ? { ...row, [key]: value } : row) });
+              row.rowId === component.rowId ? replacement : row) });
+          }
+
+          function updateRow(key: keyof typeof component, value: string) {
+            replaceRow({ ...component, [key]: value });
           }
 
           return (
@@ -125,10 +198,14 @@ export function AgloFields({ draft, errors, change, addRow }: AgloFieldsProps) {
                 <NumericFields fields={chargeFields} values={component} prefix={`charge-${component.rowId}`} errors={errors}
                   change={change && updateRow} />
               </Grid>
-              {change && <button type="button" disabled={draft.chargeComponents.length === 1}
-                aria-label={`Убрать компонент ${index + 1}`} onClick={() => change({ ...draft,
-                  chargeComponents: draft.chargeComponents.filter(row => row.rowId !== component.rowId)
-                })}>Убрать компонент</button>}
+              {change && <div className="aglo-actions">
+                {chargeCatalog && <AgloChargePicker {...chargeCatalog}
+                  onSelect={selected => replaceRow(applyChargeComponent(component, selected))} />}
+                <button type="button" disabled={draft.chargeComponents.length === 1}
+                  aria-label={`Убрать компонент ${index + 1}`} onClick={() => change({ ...draft,
+                    chargeComponents: draft.chargeComponents.filter(row => row.rowId !== component.rowId)
+                  })}>Убрать компонент</button>
+              </div>}
             </fieldset>
           );
         })}

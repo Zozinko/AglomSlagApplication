@@ -64,6 +64,9 @@ services:
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD in Soft/.env}
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@example.invalid}
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Set DEMO_ADMIN_PASSWORD in Soft/.env}
+      AGLO_CHARGE_SEED_FILE: ${AGLO_CHARGE_SEED_FILE:-}
+    volumes:
+      - ../baseData/aglo-charge:/app/private/aglo-charge:ro
     ports:
       - "5000:8080"
     networks:

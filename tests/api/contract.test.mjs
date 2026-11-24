@@ -7,7 +7,7 @@ import { document, example, expectErrors, graphql, operation } from './helpers.m
 const EXPECTED_ROOT_FIELDS = {
   query: [
     'hello', 'blastFurnaces', 'componentGuides', 'calcVariants', 'calcVariantById', 'variantHistory', 'referenceDefaultSettings',
-    'aglomCalculations', 'aglomCalculationById', 'aglomCalculationHistory',
+    'aglomCalculations', 'aglomCalculationById', 'aglomCalculationHistory', 'agloChargeComponents',
   ],
   mutation: [
     'calculateAglom', 'calculateSlagMode', 'addBlastFurnace', 'updateBlastFurnace',
@@ -15,6 +15,7 @@ const EXPECTED_ROOT_FIELDS = {
     'deleteComponentGuide', 'addCalcVariant', 'updateCalcVariant', 'deleteCalcVariant', 'createProjectVariant', 'createManualBaseVariant',
     'login', 'logout', 'changePassword', 'calculatePeriodPair',
     'saveAglomMaterial', 'saveAglomCalculation', 'renameAglomCalculation', 'deleteAglomCalculation',
+    'addAgloChargeComponent', 'updateAgloChargeComponent', 'deleteAgloChargeComponent',
   ],
 };
 

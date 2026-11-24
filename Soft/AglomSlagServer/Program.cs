@@ -77,6 +77,7 @@ builder.Services.AddSingleton<AglomReceiptService>();
 builder.Services.AddScoped<AglomSnapshotService>();
 builder.Services.AddScoped<AglomVersionService>();
 builder.Services.AddScoped<AglomMaterialService>();
+builder.Services.AddScoped<AgloChargeCatalogService>();
 builder.Services.AddScoped<AglomCalculatorService>();
 builder.Services.AddScoped<SlagModeQueryService>();
 builder.Services.AddScoped<SlagModeCalculationService>();
@@ -160,6 +161,12 @@ if (args.Any(a => a is "--bootstrap-user" or "--bootstrap-demo" or "--reset-pass
 if (!EF.IsDesignTime && !await DatabaseStartupCheck.CheckAsync(app.Services, app.Logger))
 {
     app.Logger.LogCritical("API startup aborted: required database unavailable or misconfigured");
+    Environment.ExitCode = 1;
+    return;
+}
+
+if (!EF.IsDesignTime && !await AgloChargeSeedBootstrap.RunAsync(app.Services, builder.Configuration, app.Environment, app.Logger))
+{
     Environment.ExitCode = 1;
     return;
 }

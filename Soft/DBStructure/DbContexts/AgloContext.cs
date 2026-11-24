@@ -7,6 +7,8 @@ namespace DBStructure.DbContexts;
 public class AgloContext(DbContextOptions<AgloContext> options) : DbContext(options)
 {
     public DbSet<AglomCalculation> AglomCalculations { get; set; }
+    public DbSet<AgloChargeComponent> AgloChargeComponents { get; set; }
+    public DbSet<AgloChargeSeedApplication> AgloChargeSeedApplications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,0 +1,3 @@
+mutation AddAgloChargeComponent($input: AgloChargeComponentInput!) {
+  addAgloChargeComponent(input: $input) { id name wet pmpp fe feO caO siO2 al2O3 mgO tiO2 s p cr zn mnO }
+}

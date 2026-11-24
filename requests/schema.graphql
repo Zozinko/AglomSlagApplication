@@ -4,6 +4,7 @@ schema {
 }
 
 type Query {
+  agloChargeComponents: [AgloChargeComponentOutput!]! @cost(weight: "10")
   aglomCalculations(page: Int! = 1, pageSize: Int! = 20): AglomCalculationPageOutput!
     @cost(weight: "10")
   aglomCalculationById(calculationId: Int!): AglomCalculationOutput
@@ -28,6 +29,11 @@ type Query {
 }
 
 type Mutation {
+  addAgloChargeComponent(input: AgloChargeComponentInput!): AgloChargeComponentOutput!
+    @cost(weight: "10")
+  updateAgloChargeComponent(componentId: Int!, input: AgloChargeComponentInput!): AgloChargeComponentOutput
+    @cost(weight: "10")
+  deleteAgloChargeComponent(componentId: Int!): Boolean! @cost(weight: "10")
   saveAglomMaterial(
     input: CalculateAglomInput!
     calculationReceipt: String!
@@ -77,6 +83,25 @@ type Mutation {
   deleteCalcVariant(variantId: Int!, expectedVersion: Int): Boolean!
     @cost(weight: "10")
   calculatePeriodPair(input: ScenarioSnapshotV1Input!): ReferenceCalculationResultV1!
+}
+
+type AgloChargeComponentOutput {
+  id: Int!
+  name: String!
+  wet: Float!
+  pmpp: Float!
+  fe: Float!
+  feO: Float!
+  caO: Float!
+  siO2: Float!
+  al2O3: Float!
+  mgO: Float!
+  tiO2: Float!
+  s: Float!
+  p: Float!
+  cr: Float!
+  zn: Float!
+  mnO: Float!
 }
 
 type AglomCalculationOutput {
@@ -706,6 +731,24 @@ type VariantHistoryOutput {
   snapshotJson: String
   componentsJson: String!
   calculation: CalculationSnapshotV1
+}
+
+input AgloChargeComponentInput {
+  name: String!
+  wet: Float!
+  pmpp: Float!
+  fe: Float!
+  feO: Float!
+  caO: Float!
+  siO2: Float!
+  al2O3: Float!
+  mgO: Float!
+  tiO2: Float!
+  s: Float!
+  p: Float!
+  cr: Float!
+  zn: Float!
+  mnO: Float!
 }
 
 input AglomParametersInput {

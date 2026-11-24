@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type Dispatch, type MouseEvent, type SetStateAction, type SubmitEvent } from 'react';
+import { chargeCompositionFields, type ChargeComposition } from '../lib/aglo-input';
 import { CatalogResponseError, createCatalogApi, materialComposition, materialKeys,
-  type Composition, type CompositionDraft } from '../lib/catalog-api';
+  type ChargeComponent, type Composition } from '../lib/catalog-api';
 import { workspaceRequestError } from '../lib/request-error';
 import type { SessionIdentity, WorkspaceApi } from '../lib/workspace-api';
 import './catalog-workspace.css';
@@ -19,30 +20,37 @@ type Props = {
   onOpenGuide: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
-type Entry = { id: number; name: string; owner?: number; composition?: Composition };
-type Editor = { entry?: Entry; delete?: boolean };
-type Draft = { name: string; composition: CompositionDraft };
-type Errors = Partial<Record<'name' | keyof Composition, string>>;
+type Entry<Key extends string> = { id: number; name: string; owner?: number; composition?: Record<Key, number> };
+type Editor<Key extends string> = { entry?: Entry<Key>; delete?: boolean };
+type Draft<Key extends string> = { name: string; composition: Record<Key, string> };
+type Errors<Key extends string> = Partial<Record<'name' | Key, string>>;
+type Column<Key extends string> = { key: Key; label: string };
 
-type EntriesProps = {
+type EntriesProps<Key extends string> = {
   title: string;
-  material: boolean;
+  addLabel: string;
+  fields: readonly Column<Key>[];
+  showOwner?: boolean;
+  readOnlyMessage?: string;
   active: boolean;
   locked: boolean;
   canEdit: boolean;
   revision: number;
-  load: () => Promise<Entry[]>;
-  save: (entry: Entry | undefined, name: string, composition: Composition) => Promise<Entry | null>;
+  load: () => Promise<Entry<Key>[]>;
+  save: (entry: Entry<Key> | undefined, name: string, composition: Record<Key, number>) => Promise<Entry<Key> | null>;
   remove: (id: number) => Promise<boolean>;
-  onChange: () => void;
+  onChange?: () => void;
 };
 
-function emptyDraft(entry?: Entry): Draft {
+function emptyDraft<Key extends string>(fields: readonly Column<Key>[], entry?: Entry<Key>): Draft<Key> {
   return {
     name: entry?.name ?? '',
-    composition: Object.fromEntries(materialKeys.map(key => [key, String(entry?.composition?.[key] ?? '')])) as CompositionDraft
+    composition: Object.fromEntries(fields.map(({ key }) => [key, String(entry?.composition?.[key] ?? '')])) as Record<Key, string>
   };
 }
+
+const materialFields = materialKeys.map(key => ({ key, label: materialComposition[key] }));
+const chargeFields = chargeCompositionFields.map(({ key, name }) => ({ key, label: name }));
 
 const compactNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
@@ -186,22 +194,23 @@ function CatalogNumber({ value, label, active, openNumber, setOpenNumber }: Cata
   </div>;
 }
 
-function CatalogEntries({ title, material, active, locked, canEdit, revision, load, save, remove, onChange }: EntriesProps) {
+function CatalogEntries<Key extends string>({ title, addLabel, fields, showOwner, readOnlyMessage, active, locked,
+  canEdit, revision, load, save, remove, onChange }: EntriesProps<Key>) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const writeLock = useRef(false);
-  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [entries, setEntries] = useState<Entry<Key>[] | null>(null);
   const [openNumber, setOpenNumber] = useState<NumberPopup | null>(null);
   const [listError, setListError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const [draft, setDraft] = useState(emptyDraft);
-  const [errors, setErrors] = useState<Errors>({});
+  const [editor, setEditor] = useState<Editor<Key> | null>(null);
+  const [draft, setDraft] = useState(() => emptyDraft(fields));
+  const [errors, setErrors] = useState<Errors<Key>>({});
   const [actionError, setActionError] = useState('');
   const [status, setStatus] = useState('');
   const [writing, setWriting] = useState(false);
   const [editingVisible, setEditingVisible] = useState(false);
-  const [uncertainAdd, setUncertainAdd] = useState<Draft | null>(null);
+  const [uncertainAdd, setUncertainAdd] = useState<Draft<Key> | null>(null);
   const formHeading = editor?.delete ? 'Удалить запись' : editor?.entry ? 'Изменить запись' : 'Добавить запись';
 
   useEffect(() => {
@@ -227,8 +236,8 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
     }
   }, [active, editor, editingVisible]);
 
-  function start(next: Editor) {
-    setDraft(emptyDraft(next.entry));
+  function start(next: Editor<Key>) {
+    setDraft(emptyDraft(fields, next.entry));
     setErrors({});
     setActionError('');
     setStatus('');
@@ -251,11 +260,11 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
     event.preventDefault();
     if (!editor || !canEdit || locked || writeLock.current || (uncertainAdd && !editor.entry)) return;
     const name = draft.name.trim();
-    const invalid: Errors = {};
+    const invalid: Errors<Key> = {};
     if (!editor.delete && !name) invalid.name = 'Укажите название.';
-    const composition = {} as Composition;
-    if (material && !editor.delete) {
-      for (const key of materialKeys) {
+    const composition = {} as Record<Key, number>;
+    if (!editor.delete) {
+      for (const { key } of fields) {
         const value = draft.composition[key].trim().replace(',', '.');
         const number = value ? Number(value) : NaN;
         if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(number) || number < 0 || number > 100) {
@@ -278,13 +287,13 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
         if (!saved) throw new Error('Запись удалена или недоступна.');
         setStatus(`Запись «${saved.name}» сохранена.`);
       }
-      onChange();
+      onChange?.();
       reload();
       closeEditor();
     } catch (error) {
       if (!editor.entry && (error instanceof TypeError || error instanceof CatalogResponseError)) {
         setUncertainAdd(draft);
-        onChange();
+        onChange?.();
         reload();
         closeEditor();
       } else {
@@ -321,22 +330,24 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
         </div>
       </div>}
       {canEdit && <button type="button" className="primary" disabled={locked || writing || !!uncertainAdd || !!editor}
-        onClick={() => start({})}>{material ? 'Добавить материал' : 'Добавить печь'}</button>}
-      {!canEdit && <p>Добавлять, изменять и удалять печи может администратор.</p>}
+        onClick={() => start({})}>{addLabel}</button>}
+      {!canEdit && readOnlyMessage && <p>{readOnlyMessage}</p>}
       {entries && (entries.length ? (
         <div className="table-scroll" role="region" aria-label={title} tabIndex={0}>
           <table>
             <thead><tr><th scope="col">ID</th><th scope="col">Название</th>
-              {material && <><th scope="col">Владелец</th>{materialKeys.map(key => <th scope="col" key={key}>{materialComposition[key]}, %</th>)}</>}
+              {showOwner && <th scope="col">Владелец</th>}
+              {fields.map(({ key, label }) => <th scope="col" key={key}>{label}, %</th>)}
               {canEdit && <th scope="col">Действия</th>}
             </tr></thead>
             <tbody>{entries.map(entry => (
               <tr key={entry.id}>
                 <td>{entry.id}</td><th scope="row">{entry.name}</th>
-                {material && <><td>{entry.owner ?? '—'}</td>{materialKeys.map(key => <td key={key}>
-                  <CatalogNumber value={entry.composition?.[key]} label={`${entry.name}, ${materialComposition[key]}`} active={active}
+                {showOwner && <td>{entry.owner ?? '—'}</td>}
+                {fields.map(({ key, label }) => <td key={key}>
+                  <CatalogNumber value={entry.composition?.[key]} label={`${entry.name}, ${label}`} active={active}
                     openNumber={openNumber} setOpenNumber={setOpenNumber} />
-                </td>)}</>}
+                </td>)}
                 {canEdit && <td><div className="aglo-actions">
                   <button type="button" disabled={locked || writing || !!editor} onClick={() => start({ entry })}
                     aria-label={`Изменить «${entry.name}»`}>Изменить</button>
@@ -366,11 +377,11 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
                 aria-describedby={errors.name ? `${id}-name` : undefined} />
               {errors.name && <span className="error" id={`${id}-name`}>{errors.name}</span>}
             </label>
-            {material && <fieldset className="catalog-composition">
+            {fields.length > 0 && <fieldset className="catalog-composition">
               <legend>Химический состав, %</legend>
-              <div className="aglo-field-grid">{materialKeys.map(key => (
+              <div className="aglo-field-grid">{fields.map(({ key, label }) => (
                 <label key={key}>
-                  <span id={`${id}-${key}-label`}>{materialComposition[key]}</span>
+                  <span id={`${id}-${key}-label`}>{label}</span>
                   <input type="text" inputMode="decimal" value={draft.composition[key]} disabled={writing}
                     onChange={event => setDraft({ ...draft, composition: { ...draft.composition, [key]: event.target.value } })}
                     aria-labelledby={`${id}-${key}-label`}
@@ -396,22 +407,27 @@ function CatalogEntries({ title, material, active, locked, canEdit, revision, lo
 export function CatalogWorkspace({ api, user, section, active, signingOut, syncUser, materialsRevision,
   onMaterialChange, onFurnaceChange, onOpenGuide }: Props) {
   const [furnacesOpen, setFurnacesOpen] = useState(false);
+  const [agloOpen, setAgloOpen] = useState(false);
   const catalogApi = useMemo(() => createCatalogApi(api, syncUser), [api, syncUser]);
   const actions = useMemo(() => {
-    function furnace(row: { bfId: number; bfName: string }): Entry {
+    function furnace(row: { bfId: number; bfName: string }): Entry<never> {
       return { id: row.bfId, name: row.bfName };
     }
 
     function material({ componentId, componentName, userId, ...composition }: Composition & {
       componentId: number; componentName: string; userId: number;
-    }): Entry {
+    }): Entry<keyof Composition> {
       return { id: componentId, name: componentName, owner: userId, composition };
+    }
+
+    function charge({ id, name, ...composition }: ChargeComponent): Entry<keyof ChargeComposition> {
+      return { id, name, composition };
     }
 
     return {
       furnaces: {
         load: async () => (await catalogApi.furnaces()).map(furnace),
-        save: async (entry: Entry | undefined, name: string) => {
+        save: async (entry: Entry<never> | undefined, name: string) => {
           const row = entry ? await catalogApi.updateFurnace(entry.id, name) : await catalogApi.addFurnace(name);
           return row && furnace(row);
         },
@@ -419,12 +435,21 @@ export function CatalogWorkspace({ api, user, section, active, signingOut, syncU
       },
       materials: {
         load: async () => (await catalogApi.materials()).map(material),
-        save: async (entry: Entry | undefined, name: string, composition: Composition) => {
+        save: async (entry: Entry<keyof Composition> | undefined, name: string, composition: Composition) => {
           const input = { componentName: name, userId: entry?.owner ?? user.userId, ...composition };
           const row = entry ? await catalogApi.updateMaterial(entry.id, input) : await catalogApi.addMaterial(input);
           return row && material(row);
         },
         remove: catalogApi.deleteMaterial
+      },
+      chargeComponents: {
+        load: async () => (await catalogApi.chargeComponents()).map(charge),
+        save: async (entry: Entry<keyof ChargeComposition> | undefined, name: string, composition: ChargeComposition) => {
+          const input = { name, ...composition };
+          const row = entry ? await catalogApi.updateChargeComponent(entry.id, input) : await catalogApi.addChargeComponent(input);
+          return row && charge(row);
+        },
+        remove: catalogApi.deleteChargeComponent
       }
     };
   }, [catalogApi, user.userId]);
@@ -435,18 +460,25 @@ export function CatalogWorkspace({ api, user, section, active, signingOut, syncU
         {section === 'aglo-guide' ? <>
           <h1>Справочник аглошихты</h1>
           <p>Материалы этого справочника доступны для выбора в расчёте шлакового режима.</p>
-          <CatalogEntries title="Материалы шлакового режима" material active={active} locked={signingOut}
+          <CatalogEntries title="Материалы шлакового режима" fields={materialFields} showOwner addLabel="Добавить материал"
+            active={active} locked={signingOut}
             canEdit revision={materialsRevision} onChange={onMaterialChange} {...actions.materials} />
         </> : <>
           <h1>Справочники</h1>
           <details className="catalog-group" onToggle={event => setFurnacesOpen(event.currentTarget.open)}>
             <summary>Шлаковый режим</summary>
             <h2>Доменные печи</h2>
-            <CatalogEntries title="Доменные печи" material={false} active={active && furnacesOpen} locked={signingOut}
-              canEdit={user.admin} revision={0} onChange={onFurnaceChange} {...actions.furnaces} />
+            <CatalogEntries title="Доменные печи" fields={[]} addLabel="Добавить печь" active={active && furnacesOpen}
+              readOnlyMessage="Добавлять, изменять и удалять печи может администратор."
+              locked={signingOut} canEdit={user.admin} revision={0} onChange={onFurnaceChange} {...actions.furnaces} />
           </details>
-          <details className="catalog-group">
+          <details className="catalog-group" onToggle={event => setAgloOpen(event.currentTarget.open)}>
             <summary>Аглошихта</summary>
+            <h2>Шихтовые компоненты</h2>
+            <CatalogEntries title="Шихтовые компоненты" fields={chargeFields} addLabel="Добавить компонент"
+              readOnlyMessage="Изменять справочник шихтовых компонентов может администратор."
+              active={active && agloOpen} locked={signingOut} canEdit={user.admin} revision={0}
+              {...actions.chargeComponents} />
             <p>Итоговый химсостав агломерата сохраняется в общем справочнике материалов.</p>
             <a className="link-button" href="/?section=aglo-guide" onClick={onOpenGuide}>Открыть справочник аглошихты</a>
           </details>

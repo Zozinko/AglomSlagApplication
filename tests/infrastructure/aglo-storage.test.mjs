@@ -75,7 +75,7 @@ test('AGLO-01/05, FE-DEMO-01: ordinary migrator and PostgreSQL restart preserve 
       'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h),
       'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c))::text`, 'SlagMode');
     const slagBefore = readSlag();
-    assert.equal(sql('SELECT count(*) FROM "__EFMigrationsHistory"', database), '2');
+    assert.equal(sql('SELECT count(*) FROM "__EFMigrationsHistory"', database), '3');
     assert.equal(sql('SELECT count(*) FROM "AglomCalculations"', database), '2');
     assert.equal(sql('SELECT string_agg("Id"::text || \':\' || "UserId"::text, \',\' ORDER BY "Id" DESC) FROM "AglomCalculations"', database), '-1:-1,-2:-2');
     sql(`UPDATE "AglomCalculations" SET "Name"='renamed demo survives migrator' WHERE "Id"=-1`, database);

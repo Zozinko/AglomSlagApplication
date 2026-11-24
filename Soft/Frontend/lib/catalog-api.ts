@@ -1,3 +1,4 @@
+import { chargeCompositionFields, type ChargeComposition } from './aglo-input';
 import type { ComponentGuide } from './slag-types';
 import type { Furnace, WorkspaceApi } from './workspace-api';
 
@@ -9,9 +10,11 @@ export const materialComposition = {
 type CompositionKey = keyof typeof materialComposition;
 export const materialKeys = Object.keys(materialComposition) as CompositionKey[];
 export type Composition = Record<CompositionKey, number>;
-export type CompositionDraft = Record<CompositionKey, string>;
+type ChargeInput = ChargeComposition & { name: string };
+export type ChargeComponent = ChargeInput & { id: number };
 
 const componentFields = `componentId componentName userId ${materialKeys.join(' ')}`;
+const chargeFields = `id name ${chargeCompositionFields.map(field => field.key).join(' ')}`;
 
 export class CatalogResponseError extends Error {}
 
@@ -54,6 +57,24 @@ export function createCatalogApi(api: WorkspaceApi, syncUser: () => void) {
     },
     deleteMaterial(componentId: number) {
       return graph<boolean>('deleteComponentGuide', 'mutation DeleteComponentGuide($componentId: Int!) { deleteComponentGuide(componentId: $componentId) }', { componentId });
+    },
+    chargeComponents() {
+      return graph<ChargeComponent[]>('agloChargeComponents', `query AgloChargeComponents { agloChargeComponents { ${chargeFields} } }`);
+    },
+    addChargeComponent(input: ChargeInput) {
+      return graph<ChargeComponent>('addAgloChargeComponent', `mutation AddAgloChargeComponent($input: AgloChargeComponentInput!) {
+        addAgloChargeComponent(input: $input) { ${chargeFields} }
+      }`, { input });
+    },
+    updateChargeComponent(componentId: number, input: ChargeInput) {
+      return graph<ChargeComponent | null>('updateAgloChargeComponent', `mutation UpdateAgloChargeComponent($componentId: Int!, $input: AgloChargeComponentInput!) {
+        updateAgloChargeComponent(componentId: $componentId, input: $input) { ${chargeFields} }
+      }`, { componentId, input });
+    },
+    deleteChargeComponent(componentId: number) {
+      return graph<boolean>('deleteAgloChargeComponent', `mutation DeleteAgloChargeComponent($componentId: Int!) {
+        deleteAgloChargeComponent(componentId: $componentId)
+      }`, { componentId });
     }
   };
 }

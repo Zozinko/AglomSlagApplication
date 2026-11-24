@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent
 import { AgloResponseError, createAgloApi, loadAgloHistory, type AgloCalculation,
   type AgloResult, type AgloSnapshot, type AgloSummary } from '../lib/aglo-api';
 import { agloDraft, chargeDraft, parseAgloDraft, type AgloDraft } from '../lib/aglo-input';
+import { createCatalogApi } from '../lib/catalog-api';
 import { workspaceRequestError, requestErrorCode } from '../lib/request-error';
 import type { SessionIdentity, WorkspaceApi } from '../lib/workspace-api';
 import { AgloFields, AgloResults, AgloTabs, type AgloTab } from './aglo-fields';
@@ -37,6 +38,7 @@ function suggestedHistoryName() {
 
 export function AgloWorkspace({ api: transport, user, active, signingOut, syncUser, onMaterialSaved }: Props) {
   const api = useMemo(() => createAgloApi(transport, syncUser), [transport, syncUser]);
+  const catalog = useMemo(() => createCatalogApi(transport, syncUser), [transport, syncUser]);
   const [recent, setRecent] = useState<Loaded<List>>({});
   const [recentRevision, setRecentRevision] = useState(0);
   const [history, setHistory] = useState<Loaded<List>>({});
@@ -437,9 +439,11 @@ export function AgloWorkspace({ api: transport, user, active, signingOut, syncUs
                 <button className="primary" disabled={busy}>{calculating ? 'Расчёт…' : 'Рассчитать'}</button>
               </div>
               {stale && <p className="aglo-stale" role="status">Результат устарел. Пересчитайте после изменения ввода.</p>}
-              <AgloFields draft={draft} errors={parsed?.errors} change={changeDraft} addRow={() => changeDraft({
-                ...draft, chargeComponents: [...draft.chargeComponents, chargeDraft(nextRow.current++)]
-              })} />
+              <AgloFields draft={draft} errors={parsed?.errors} change={changeDraft}
+                chargeCatalog={{ active: active && !busy && draftTab === 'input', load: catalog.chargeComponents }}
+                addRow={() => changeDraft({
+                  ...draft, chargeComponents: [...draft.chargeComponents, chargeDraft(nextRow.current++)]
+                })} />
             </form>}
             results={calculation ? <>
               <div className="aglo-actions">

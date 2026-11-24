@@ -392,6 +392,7 @@ test('catalogs enforce permissions and recover an interrupted edit without reope
   await setup(page, 'catalogs', (query, vars, user) => {
     if (query.includes('blastFurnaces')) return data('blastFurnaces', furnaces);
     if (query.includes('componentGuides')) return data('componentGuides', guides);
+    if (query.includes('agloChargeComponents')) return data('agloChargeComponents', []);
     if (query.includes('addComponentGuide(')) {
       expect(vars.input).toEqual({ ...composition, userId: engineer.userId, componentName: 'Новый материал', feContent: 52.25 });
       const saved = { componentId: 21, ...vars.input };
@@ -474,4 +475,144 @@ test('catalogs enforce permissions and recover an interrupted edit without reope
   await page.getByRole('button', { name: 'Удалить «Печь 3»' }).click();
   await remove.getByRole('button', { name: 'Удалить запись' }).click();
   await expect(page.getByRole('row', { name: /Печь 3/ })).toHaveCount(0);
+});
+
+const { weight, ...chargeComposition } = input.chargeComponents[0];
+const chargeFixture = {
+  ...chargeComposition, id: 41, name: 'Учебный компонент', fe: 56.123456789012344, wet: 1.0000000000000002e-18
+};
+
+async function openChargeCatalog(page) {
+  const group = page.locator('summary').filter({ hasText: /^Аглошихта$/ });
+  if (await group.locator('..').getAttribute('open') === null) await group.click();
+  return page.locator('section[aria-label="Шихтовые компоненты"]');
+}
+
+test('charge components are read-only for engineers and selection copies exact values into the current draft row', async ({ page }) => {
+  let entries = [chargeFixture];
+  const calculated = [];
+  const saved = row(42, 'Снимок для выбора');
+  await setup(page, 'catalogs', (query, vars) => {
+    if (query.includes('agloChargeComponents')) return data('agloChargeComponents', entries);
+    if (query.includes('aglomCalculations(')) return agloPage([saved], vars);
+    if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', { ...saved, input, result });
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', [saved]);
+    if (query.includes('calculateAglom(')) {
+      calculated.push(vars.input.chargeComponents);
+      return data('calculateAglom', result);
+    }
+  });
+  await login(page);
+  const catalog = await openChargeCatalog(page);
+  await expect(catalog.getByRole('row', { name: /Учебный компонент/ })).toBeVisible();
+  await expect(catalog.getByRole('button', { name: 'Добавить компонент' })).toHaveCount(0);
+  await expect(catalog.getByRole('button', { name: /Изменить|Удалить/ })).toHaveCount(0);
+  const exact = catalog.getByRole('button', { name: 'Учебный компонент, Fe, 56,12', exact: true });
+  await exact.focus();
+  await expect(catalog.getByRole('textbox', { name: 'Полное значение, %' })).toHaveValue(String(chargeFixture.fe));
+
+  const toAglo = page.getByRole('link', { name: 'Расчёт аглошихты', exact: true });
+  await toAglo.click();
+  const snapshot = await openSnapshot(page, saved.name);
+  await snapshot.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  const draft = page.locator('.aglo-draft');
+  const mass = draft.getByLabel('Масса', { exact: true });
+  await mass.fill('155,4321');
+  const calculate = draft.getByRole('button', { name: 'Рассчитать', exact: true });
+  await calculate.click();
+  const results = draft.getByRole('tab', { name: 'Результаты' });
+  await expect(results).toHaveAttribute('aria-selected', 'true');
+  expect(calculated[0]).toEqual([{ ...chargeComposition, weight: 155.4321 }]);
+  await draft.getByRole('tab', { name: 'Ввод' }).click();
+  const name = draft.getByRole('group', { name: 'Компонент 1' }).getByLabel('Название');
+  const originalInput = await name.elementHandle();
+  const pickerButton = draft.getByRole('button', { name: 'Выбрать из справочника' });
+  const picker = page.getByRole('dialog', { name: 'Шихтовый компонент из справочника' });
+  await pickerButton.click();
+  await picker.getByRole('combobox').selectOption(String(chargeFixture.id));
+  await picker.getByRole('button', { name: 'Подставить компонент' }).click();
+  await expect(name).toHaveValue(chargeFixture.name);
+  await expect(mass).toHaveValue('155,4321');
+  await expect(draft.getByLabel('Fe, %', { exact: true }).first()).toHaveValue(String(chargeFixture.fe));
+  expect(await originalInput.evaluate(element => element.isConnected)).toBe(true);
+  await expect(draft.locator('.aglo-stale').first()).toContainText('Результат устарел.');
+  await results.click();
+  await expect(draft.getByRole('button', { name: 'Сохранить историю' })).toBeDisabled();
+  await draft.getByRole('tab', { name: 'Ввод' }).click();
+  await calculate.click();
+  await expect(results).toHaveAttribute('aria-selected', 'true');
+  const { id, ...expected } = chargeFixture;
+  expect(calculated[1]).toEqual([{ ...expected, weight: 155.4321 }]);
+
+  entries = [{ ...chargeFixture, name: 'Обновлённый учебный компонент', fe: 41.25 }];
+  await page.getByRole('link', { name: 'Справочники', exact: true }).click();
+  await expect(catalog.getByRole('row', { name: /Обновлённый учебный компонент/ })).toBeVisible();
+  await toAglo.click();
+  await draft.getByRole('tab', { name: 'Ввод' }).click();
+  await expect(name).toHaveValue(chargeFixture.name);
+  await expect(mass).toHaveValue('155,4321');
+  await pickerButton.click();
+  await expect(picker.getByRole('option', { name: /Обновлённый учебный компонент/ })).toHaveCount(1);
+  await picker.getByRole('button', { name: 'Отмена' }).click();
+  entries = [];
+  await pickerButton.click();
+  await expect(picker).toContainText('Справочник пока пуст.');
+  await expect(picker.getByRole('button', { name: 'Подставить компонент' })).toBeDisabled();
+  await picker.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(name).toHaveValue(chargeFixture.name);
+  await expect(mass).toHaveValue('155,4321');
+});
+
+test('administrators add, edit and delete a charge component with full composition', async ({ page }) => {
+  let entries = [];
+  const { id, ...component } = chargeFixture;
+  const updated = { ...component, name: 'Компонент с правкой', feO: 5.987654321098765 };
+  await setup(page, 'catalogs', (query, vars, user) => {
+    if (query.includes('agloChargeComponents')) return data('agloChargeComponents', entries);
+    expect(user).toEqual(admin);
+    if (query.includes('addAgloChargeComponent(')) {
+      expect(vars.input).toEqual(component);
+      entries = [{ ...vars.input, id }];
+      return data('addAgloChargeComponent', entries[0]);
+    }
+    if (query.includes('updateAgloChargeComponent(')) {
+      expect(vars).toEqual({ componentId: id, input: updated });
+      entries = [{ ...vars.input, id }];
+      return data('updateAgloChargeComponent', entries[0]);
+    }
+    if (query.includes('deleteAgloChargeComponent(')) {
+      expect(vars).toEqual({ componentId: id });
+      entries = [];
+      return data('deleteAgloChargeComponent', true);
+    }
+  });
+  await login(page, admin);
+  const catalog = await openChargeCatalog(page);
+  await catalog.getByRole('button', { name: 'Добавить компонент' }).click();
+  const add = page.getByRole('dialog', { name: 'Добавить запись' });
+  await add.getByLabel('Название').fill(component.name);
+  await add.getByLabel('Fe', { exact: true }).fill('101');
+  await add.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(add.getByLabel('Fe', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  const labels = { wet: 'Влажность', pmpp: 'ПМПП', fe: 'Fe', feO: 'FeO', caO: 'CaO', siO2: 'SiO₂',
+    al2O3: 'Al₂O₃', mgO: 'MgO', tiO2: 'TiO₂', s: 'S', p: 'P', cr: 'Cr', zn: 'Zn', mnO: 'MnO' };
+  for (const [key, label] of Object.entries(labels)) {
+    await add.getByLabel(label, { exact: true }).fill(String(component[key]));
+  }
+  await add.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await catalog.getByRole('button', { name: `Изменить «${component.name}»` }).click();
+  const edit = page.getByRole('dialog', { name: 'Изменить запись' });
+  await expect(edit.getByLabel('Fe', { exact: true })).toHaveValue(String(component.fe));
+  await edit.getByLabel('Название').fill(updated.name);
+  await edit.getByLabel('FeO', { exact: true }).fill(String(updated.feO).replace('.', ','));
+  await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  const deleteButton = catalog.getByRole('button', { name: `Удалить «${updated.name}»` });
+  await deleteButton.click();
+  const remove = page.getByRole('dialog', { name: 'Удалить запись' });
+  await remove.getByRole('button', { name: 'Отмена' }).click();
+  await expect(deleteButton).toBeVisible();
+  await deleteButton.click();
+  await remove.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(page.getByText('Справочник пока пуст.', { exact: true })).toBeVisible();
 });

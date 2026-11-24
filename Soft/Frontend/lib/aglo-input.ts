@@ -4,8 +4,8 @@ type NumericField<Key extends string = string> = {
   max?: number;
 };
 
-function percentage<Key extends string>(key: Key, label: string): NumericField<Key> {
-  return { key, label: `${label}, %`, max: 100 };
+function percentage<Key extends string>(key: Key, name: string): NumericField<Key> & { name: string } {
+  return { key, name, label: `${name}, %`, max: 100 };
 }
 
 export const fluxFields = [
@@ -25,17 +25,20 @@ export const parameterFields = [
   { key: 'basicity', label: 'Основность CaO/SiO₂' }, percentage('feOinAgl', 'FeO в агломерате')
 ] as const;
 
-export const chargeFields = [
-  { key: 'weight', label: 'Масса' }, percentage('wet', 'Влажность'), percentage('pmpp', 'ПМПП'),
+export const chargeCompositionFields = [
+  percentage('wet', 'Влажность'), percentage('pmpp', 'ПМПП'),
   percentage('fe', 'Fe'), percentage('feO', 'FeO'), ...fluxFields,
   percentage('tiO2', 'TiO₂'), percentage('s', 'S'), percentage('p', 'P'),
   percentage('cr', 'Cr'), percentage('zn', 'Zn'), percentage('mnO', 'MnO')
 ] as const;
 
+export const chargeFields = [{ key: 'weight', label: 'Масса' }, ...chargeCompositionFields] as const;
+
 export const fluxTypes = { LIMESTONE: 'Известняк', DOLOMITE: 'Доломит' } as const;
 
 type FluxType = keyof typeof fluxTypes;
 type Fields<Definitions extends readonly NumericField[], Value> = Record<Definitions[number]['key'], Value>;
+export type ChargeComposition = Fields<typeof chargeCompositionFields, number>;
 type AgloFields<Value> = {
   compositionOfCokeAsh: Fields<typeof cokeAshFields, Value>;
   compositionOfCoke: Fields<typeof cokeFields, Value>;
@@ -61,6 +64,10 @@ function draftFields<Key extends string>(
 
 export function chargeDraft(rowId: number, component?: AgloInput['chargeComponents'][number]): AgloDraft['chargeComponents'][number] {
   return { ...draftFields(chargeFields, component), name: component?.name ?? '', rowId };
+}
+
+export function applyChargeComponent(row: AgloDraft['chargeComponents'][number], component: ChargeComposition & { name: string }) {
+  return { ...row, ...draftFields(chargeCompositionFields, component), name: component.name };
 }
 
 export function agloDraft(input?: AgloInput): AgloDraft {

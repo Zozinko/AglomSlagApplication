@@ -1481,6 +1481,7 @@ test('catalogs show compact composition while retaining full keyboard, clipboard
     if (query.includes('referenceDefaultSettings')) return { data: { referenceDefaultSettings: preset } };
     if (query.includes('calcVariants')) return variantPage([], variables);
     if (query.includes('componentGuides')) return { data: { componentGuides: [material, edgeMaterial] } };
+    if (query.includes('agloChargeComponents')) return { data: { agloChargeComponents: [] } };
     if (query.includes('updateComponentGuide')) {
       updates.push(variables);
       material = { componentId: variables.componentId, ...variables.input };
