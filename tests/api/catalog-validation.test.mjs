@@ -113,3 +113,24 @@ test('FE-CATALOGS-01: lookup precedes domain validation; foreign material stays 
   assert.deepEqual((await guides(tokens.user)).find(x => x.componentId === own.componentId), updated);
   assert.ok(!(await guides(tokens.user)).some(x => x.componentId === foreign.componentId));
 });
+
+test('BE-CATALOG-COMPOSITION-02: legacy input and explicit null preserve unknown FeO, and updates distinguish null and zero', async t => {
+  const { user, admin } = await roleTokens();
+  const fixture = materials(t, admin);
+  const { feOContent: _, ...legacy } = inputFor();
+  const omitted = await fixture.add(legacy, user);
+  const unknown = await fixture.add(inputFor({ feOContent: null }), user);
+  assert.equal(omitted.feOContent, null);
+  assert.equal(unknown.feOContent, null);
+  const entered = await fixture.add(inputFor({ feOContent: 7.125 }), user);
+  assert.equal(entered.feOContent, 7.125);
+
+  const update = (input, token) => success(updateQuery, { id: entered.componentId, input }, token);
+  const legacyRename = { ...legacy, componentName: 'Руда после обновления старым клиентом' };
+  assert.equal((await update(legacyRename, user)).updateComponentGuide.feOContent, 7.125);
+  const explicitNull = (await update({ ...legacyRename, feOContent: null }, admin)).updateComponentGuide;
+  assert.equal(explicitNull.feOContent, 7.125);
+  assert.equal(explicitNull.userId, entered.userId);
+  assert.equal((await update({ ...legacyRename, feOContent: 0 }, user)).updateComponentGuide.feOContent, 0);
+  assert.equal((await catalog(user)).find(row => row.componentId === entered.componentId).feOContent, 0);
+});

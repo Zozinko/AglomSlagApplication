@@ -161,7 +161,7 @@ test('Aglo calculates the full input, saves the result and material separately, 
   await expect(example.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
   expect(calculated).toEqual([input, input]);
   expect(writes).toEqual([]);
-  await example.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await example.getByRole('button', { name: 'Редактировать копию' }).click();
   await calculate.click();
   await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
   await expect(resultsTab).toBeFocused();
@@ -203,7 +203,7 @@ test('Aglo calculates the full input, saves the result and material separately, 
   await expect(draft.getByRole('status').filter({ hasText: suggestedName })).toBeVisible();
   expect(writes[1].name).toBe(suggestedName);
   const branch = await openSnapshot(page, 'Ветвь B');
-  await branch.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await branch.getByRole('button', { name: 'Редактировать копию' }).click();
   await expect(basicity).toHaveValue('2.001');
   await basicity.fill('2.2');
   await calculate.click();
@@ -266,7 +266,7 @@ test('Aglo preserves a draft and an unconfirmed save while a saved snapshot is o
   });
   await login(page);
   const source = await openSnapshot(page, 'Исходная запись');
-  await source.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await source.getByRole('button', { name: 'Редактировать копию' }).click();
   const draft = page.locator('.aglo-draft');
   const basicity = draft.getByLabel('Основность CaO/SiO₂');
   await basicity.fill('2.35');
@@ -366,7 +366,8 @@ test('Aglo paginates and navigates branches on a narrow screen, and clears the w
   const snapshot = page.getByRole('region', { name: 'Корень инженера', exact: true });
   await expect(snapshot.getByRole('heading', { name: 'Корень инженера' })).toBeFocused();
   await expect(history).toBeVisible();
-  await expect(snapshot.getByRole('button', { name: 'Создать дочерний расчёт' })).toBeDisabled();
+  await expect(snapshot.getByRole('button', { name: 'Редактировать копию' })).toBeEnabled();
+  await expect(snapshot).toContainText(`Владельцем новой версии будет пользователь № ${engineer.userId}.`);
   await expect(snapshot.getByRole('button', { name: 'Удалить', exact: true })).toBeDisabled();
   await snapshot.getByRole('button', { name: 'Рассчитать сохранённый ввод' }).click();
   await expect(snapshot.getByRole('heading', { name: 'Повторный расчёт' })).toBeVisible();
@@ -384,6 +385,50 @@ test('Aglo paginates and navigates branches on a narrow screen, and clears the w
   await lateResponse;
   await expect(page.getByRole('region', { name: firstBranch.name, exact: true })).toHaveCount(0);
   await expect(basicity).toBeEmpty();
+});
+
+test('FE-AGLO-EDIT-02: an administrator edits a foreign leaf as a new child of that leaf', async ({ page }) => {
+  const root = row(110, 'Корень инженера');
+  const leaf = row(111, 'Расчёт инженера', root.id);
+  const rows = [leaf, root];
+  const requests = [];
+  await setup(page, 'aglo', (query, vars, user) => {
+    expect(user).toEqual(admin);
+    if (query.includes('aglomCalculations(')) return agloPage(rows, vars);
+    if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', {
+      ...rows.find(item => item.id === vars.calculationId), input, result,
+    });
+    if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', rows);
+    if (query.includes('calculateAglom(')) {
+      requests.push('calculate');
+      expect(vars.input.aglomParameters.basicity).toBe(2.25);
+      return data('calculateAglom', result);
+    }
+    if (query.includes('saveAglomCalculation(')) {
+      requests.push('save');
+      expect(vars).toMatchObject({ parentId: leaf.id, calculationReceipt: result.calculationReceipt });
+      expect(vars.input).not.toHaveProperty('userId');
+      const saved = row(112, vars.name, leaf.id);
+      rows.unshift(saved);
+      return data('saveAglomCalculation', saved);
+    }
+  });
+  await login(page, admin);
+  const snapshot = await openSnapshot(page, leaf.name);
+  await expect(snapshot).toContainText('При сохранении копия станет дочерней версией.');
+  await snapshot.getByRole('button', { name: 'Редактировать копию' }).click();
+  const draft = page.locator('.aglo-draft');
+  await expect(draft).toContainText(`владельцем дочерней версии будет пользователь № ${engineer.userId}.`);
+  const basicity = draft.getByLabel('Основность CaO/SiO₂');
+  await expect(basicity).toHaveValue(String(input.aglomParameters.basicity));
+  await basicity.fill('2,25');
+  expect(requests).toEqual([]);
+  await draft.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect(draft.getByRole('tab', { name: 'Результаты' })).toHaveAttribute('aria-selected', 'true');
+  expect(requests).toEqual(['calculate']);
+  await save(page, 'Сохранить историю', 'Правка администратора');
+  await expect(page.getByRole('complementary').getByRole('button', { name: /Правка администратора/ })).toBeVisible();
+  expect(requests).toEqual(['calculate', 'save']);
 });
 
 test('catalogs enforce permissions and recover an interrupted edit without reopening the modal', async ({ page }) => {
@@ -436,6 +481,8 @@ test('catalogs enforce permissions and recover an interrupted edit without reope
   await page.getByRole('button', { name: 'Добавить материал' }).click();
   const editor = page.getByRole('dialog', { name: 'Добавить запись' });
   await editor.getByLabel('Название').fill('Новый материал');
+  await expect(editor.getByRole('group', { name: 'Химический состав, %' }).getByRole('textbox')).toHaveCount(9);
+  await expect(editor.getByLabel('FeO', { exact: true })).toBeEmpty();
   await editor.getByLabel('Fe', { exact: true }).fill('101');
   await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(editor.getByLabel('Fe', { exact: true })).toHaveAttribute('aria-invalid', 'true');
@@ -489,11 +536,15 @@ async function openChargeCatalog(page) {
 }
 
 test('charge components are read-only for engineers and selection copies exact values into the current draft row', async ({ page }) => {
-  let entries = [chargeFixture];
+  const incomplete = { ...chargeFixture, feO: null, p: undefined, mgO: 0 };
+  const other = { ...chargeFixture, id: 45, name: 'Другой агломерат', fe: 49.87 };
+  let entries = [incomplete, other];
+  let fail = false;
   const calculated = [];
   const saved = row(42, 'Снимок для выбора');
+  await page.setViewportSize({ width: 365, height: 800 });
   await setup(page, 'catalogs', (query, vars) => {
-    if (query.includes('agloChargeComponents')) return data('agloChargeComponents', entries);
+    if (query.includes('agloChargeComponents')) return fail ? failure('INTERNAL_ERROR', 'Ошибка справочника') : data('agloChargeComponents', entries);
     if (query.includes('aglomCalculations(')) return agloPage([saved], vars);
     if (query.includes('aglomCalculationById(')) return data('aglomCalculationById', { ...saved, input, result });
     if (query.includes('aglomCalculationHistory(')) return data('aglomCalculationHistory', [saved]);
@@ -514,7 +565,7 @@ test('charge components are read-only for engineers and selection copies exact v
   const toAglo = page.getByRole('link', { name: 'Расчёт аглошихты', exact: true });
   await toAglo.click();
   const snapshot = await openSnapshot(page, saved.name);
-  await snapshot.getByRole('button', { name: 'Создать дочерний расчёт' }).click();
+  await snapshot.getByRole('button', { name: 'Редактировать копию' }).click();
   const draft = page.locator('.aglo-draft');
   const mass = draft.getByLabel('Масса', { exact: true });
   await mass.fill('155,4321');
@@ -528,9 +579,35 @@ test('charge components are read-only for engineers and selection copies exact v
   const originalInput = await name.elementHandle();
   const pickerButton = draft.getByRole('button', { name: 'Выбрать из справочника' });
   const picker = page.getByRole('dialog', { name: 'Шихтовый компонент из справочника' });
+  const search = picker.getByRole('searchbox', { name: 'Поиск по названию' });
+  const apply = picker.getByRole('button', { name: 'Подставить компонент' });
   await pickerButton.click();
-  await picker.getByRole('combobox').selectOption(String(chargeFixture.id));
-  await picker.getByRole('button', { name: 'Подставить компонент' }).click();
+  await expect(search).toBeFocused();
+  const table = picker.getByRole('region', { name: 'Составы из справочника' });
+  await expect(table.getByRole('columnheader')).toHaveCount(15);
+  await expect(table.getByRole('row')).toHaveCount(3);
+  expect(await table.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect((await picker.boundingBox()).width).toBeLessThan(365);
+  await expect(apply).toBeDisabled();
+  await picker.getByRole('button', { name: 'Учебный компонент, Fe, %, 56,12', exact: true }).focus();
+  await expect(picker.getByRole('textbox', { name: 'Полное значение, %' })).toHaveValue(String(chargeFixture.fe));
+  await picker.getByRole('radio', { name: /Учебный компонент/ }).press('Space');
+  await expect(apply).toBeEnabled();
+  await search.fill('другой');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(apply).toBeDisabled();
+  await search.fill('нет такого материала');
+  await expect(picker).toContainText('По этому названию ничего не найдено.');
+  await picker.getByRole('button', { name: 'Отмена' }).click();
+  await expect(name).toHaveValue(input.chargeComponents[0].name);
+  await expect(draft.getByText('Результат устарел.', { exact: false })).toHaveCount(0);
+  expect(calculated).toHaveLength(1);
+
+  await pickerButton.click();
+  await expect(search).toBeEmpty();
+  await search.fill(' УЧЕБНЫЙ ');
+  await picker.getByRole('radio', { name: /Учебный компонент/ }).check();
+  await apply.click();
   await expect(name).toHaveValue(chargeFixture.name);
   await expect(mass).toHaveValue('155,4321');
   await expect(draft.getByLabel('Fe, %', { exact: true }).first()).toHaveValue(String(chargeFixture.fe));
@@ -541,7 +618,7 @@ test('charge components are read-only for engineers and selection copies exact v
   await draft.getByRole('tab', { name: 'Ввод' }).click();
   await calculate.click();
   await expect(results).toHaveAttribute('aria-selected', 'true');
-  const { id, ...expected } = chargeFixture;
+  const { id, ...expected } = { ...incomplete, feO: 0, p: 0 };
   expect(calculated[1]).toEqual([{ ...expected, weight: 155.4321 }]);
 
   entries = [{ ...chargeFixture, name: 'Обновлённый учебный компонент', fe: 41.25 }];
@@ -551,8 +628,12 @@ test('charge components are read-only for engineers and selection copies exact v
   await draft.getByRole('tab', { name: 'Ввод' }).click();
   await expect(name).toHaveValue(chargeFixture.name);
   await expect(mass).toHaveValue('155,4321');
+  fail = true;
   await pickerButton.click();
-  await expect(picker.getByRole('option', { name: /Обновлённый учебный компонент/ })).toHaveCount(1);
+  await expect(picker.getByRole('alert')).toContainText('Повторите попытку.');
+  fail = false;
+  await picker.getByRole('button', { name: 'Повторить' }).click();
+  await expect(picker.getByRole('radio', { name: /Обновлённый учебный компонент/ })).toBeVisible();
   await picker.getByRole('button', { name: 'Отмена' }).click();
   entries = [];
   await pickerButton.click();

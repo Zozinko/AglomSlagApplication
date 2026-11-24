@@ -4,13 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { graphql, expectErrors, example, componentInput, graphqlWithCurrentVersion } from './helpers.mjs';
 import { roleTokens } from './full-variant-data.mjs';
 import { aglomFixture, aglomInput, calculate, read, remove, success } from './aglom-helper.mjs';
-import { materialQuery, material, guides, deleteMaterial, updateMaterial, assertChemistry, chemicalFields } from './aglom-materials-helper.mjs';
+import { materialQuery, material, guides, deleteMaterial, updateMaterial, assertChemistry, legacyChemicalFields } from './aglom-materials-helper.mjs';
 const count = async token => (await success('{aglomCalculations{totalCount}}', {}, token)).aglomCalculations.totalCount;
 const localName = date => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('ru-RU', {timeZone:'Asia/Yekaterinburg', day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date).map(x=>[x.type,x.value]));
   return `Агломерат ${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
 };
-for (const fluxType of ['LIMESTONE', 'DOLOMITE']) test(`AGLO-04: ${fluxType} saves all eight float values without mandatory history`, async t => {
+for (const fluxType of ['LIMESTONE', 'DOLOMITE']) test(`BE-CATALOG-COMPOSITION-02: ${fluxType} saves nine float values from the result without mandatory history`, async t => {
   const { user, admin } = await roleTokens();
   const ids = []; t.after(async()=>{for(const id of ids) await deleteMaterial(id,admin);});
   const input = aglomInput(); input.aglomParameters.fluxType = fluxType;
@@ -61,7 +61,7 @@ test('AGLO-04: saved-version material survives branches/deletion and frozen slag
   await remove(child.id,user); await remove(saved.id,user);
   assert.deepEqual((await guides(user)).find(x=>x.componentId===row.componentId),row);
   const slag=example('CalculateSlagMode').input;
-  slag.components=[{sourcename:row.componentName,consumption:1653.4,...Object.fromEntries(chemicalFields.map(k=>[k,row[k+'Content']]))}];
+  slag.components=[{sourcename:row.componentName,consumption:1653.4,...Object.fromEntries(legacyChemicalFields.map(k=>[k,row[k+'Content']]))}];
   const calculated=await success('mutation($input:InputDataModelInput!){calculateSlagMode(input:$input){slagOut}}',{input:slag},user);
   assert.ok(Number.isFinite(calculated.calculateSlagMode.slagOut));
   const response=await success(`mutation($input:CalcVariantInput!,$components:[ComponentVariantInput!]!){addCalcVariant(input:$input,components:$components){variantId componentVariants{componentId componentName feContent caOContent}}}`,

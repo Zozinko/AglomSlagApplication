@@ -1,15 +1,15 @@
 import { chargeCompositionFields, type ChargeComposition } from './aglo-input';
-import type { ComponentGuide } from './slag-types';
+import type { ComponentGuide, ComponentGuideInput } from './slag-types';
 import type { Furnace, WorkspaceApi } from './workspace-api';
 
 export const materialComposition = {
-  feContent: 'Fe', siO2Content: 'SiO₂', al2O3Content: 'Al₂O₃', caOContent: 'CaO',
+  feContent: 'Fe', feOContent: 'FeO', siO2Content: 'SiO₂', al2O3Content: 'Al₂O₃', caOContent: 'CaO',
   mgOContent: 'MgO', sContent: 'S', mnOContent: 'MnO', tiO2Content: 'TiO₂'
 } as const;
 
 type CompositionKey = keyof typeof materialComposition;
 export const materialKeys = Object.keys(materialComposition) as CompositionKey[];
-export type Composition = Record<CompositionKey, number>;
+export type Composition = Pick<ComponentGuide, CompositionKey>;
 type ChargeInput = ChargeComposition & { name: string };
 export type ChargeComponent = ChargeInput & { id: number };
 
@@ -45,12 +45,12 @@ export function createCatalogApi(api: WorkspaceApi, syncUser: () => void) {
     materials() {
       return graph<ComponentGuide[]>('componentGuides', `query ComponentGuides { componentGuides { ${componentFields} } }`);
     },
-    addMaterial(input: Omit<ComponentGuide, 'componentId'>) {
+    addMaterial(input: ComponentGuideInput) {
       return graph<ComponentGuide>('addComponentGuide', `mutation AddComponentGuide($input: ComponentGuideInput!) {
         addComponentGuide(input: $input) { ${componentFields} }
       }`, { input });
     },
-    updateMaterial(componentId: number, input: Omit<ComponentGuide, 'componentId'>) {
+    updateMaterial(componentId: number, input: ComponentGuideInput) {
       return graph<ComponentGuide | null>('updateComponentGuide', `mutation UpdateComponentGuide($componentId: Int!, $input: ComponentGuideInput!) {
         updateComponentGuide(componentId: $componentId, input: $input) { ${componentFields} }
       }`, { componentId, input });

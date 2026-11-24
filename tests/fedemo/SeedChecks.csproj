@@ -8,5 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Soft/DBStructure/DBStructure.csproj" />
     <Content Include="../fixtures/ref05/reference-golden.json" Link="fixtures/reference-golden.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../fixtures/ref03/monthly-control.xlsx" Link="fixtures/monthly-control.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Soft/DBStructure/SeedData/SlagMode/Catalog/V2/manifest.json" Link="fixtures/slag-catalog-manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

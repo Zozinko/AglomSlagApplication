@@ -31,6 +31,7 @@ public sealed class AglomMaterialService(CurrentActor actor, AglomReceiptService
         {
             ComponentName = string.IsNullOrWhiteSpace(name) ? DefaultName(now) : name,
             FeContent = ToFloat(total.ReportFe),
+            FeOContent = ToFloat(total.ReportFeO),
             SiO2Content = ToFloat(total.ReportSiO2),
             Al2O3Content = ToFloat(total.ReportAl2O3),
             CaOContent = ToFloat(total.ReportCaO),

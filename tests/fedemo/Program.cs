@@ -16,7 +16,9 @@ var connection = new NpgsqlConnectionStringBuilder
 var clean = "FullDemoClean_" + Guid.NewGuid().ToString("N");
 var upgrade = "FullDemoUpgrade_" + Guid.NewGuid().ToString("N");
 var orphan = "FullDemoOrphan_" + Guid.NewGuid().ToString("N");
+var editedCatalog = "EditedCatalog_" + Guid.NewGuid().ToString("N");
 var databases = new[] { clean, upgrade, orphan };
+var publishedCatalog = CatalogSeedChecks.ReadExpectedRows();
 using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/reference-golden.json")));
 var reference = golden.RootElement.GetProperty("cases").EnumerateArray().Single(x => x.GetProperty("caseId").GetString() == "historical-json/unchanged");
 var date = new DateTime(2026, 11, 8, 0, 0, 0, DateTimeKind.Utc);
@@ -62,14 +64,21 @@ try
                 await old.SaveChangesAsync();
                 Check(!await old.CalcVariants.AnyAsync(x => x.VariantId == -1) &&
                     await old.VariantHistories.CountAsync(x => x.VariantId == -1) == 2, "Orphan legacy history fixture");
+                Check(await old.ComponentsGuide.Where(x => x.ComponentId == -8).ExecuteDeleteAsync() == 1,
+                    "Deleted eligible catalog row fixture");
             }
         }
-        var expected = database == clean ? null : await Snapshot(database, retainedOnly: true, detachRetiredParent: true);
+        var expected = database == clean ? null
+            : await Snapshot(database, retainedOnly: true, detachRetiredParent: true, includeCatalog: false);
         await using (var db = Context(database))
         {
             Check(!db.Database.HasPendingModelChanges(), "EF model differs from migration snapshot");
             await db.Database.MigrateAsync();
-            Check((await db.Database.GetAppliedMigrationsAsync()).Last() == "20261114073000_RemoveLegacySlagModeDemo", "Latest migration missing");
+            Check((await db.Database.GetAppliedMigrationsAsync()).Last() == CatalogSeedChecks.LatestMigration, "Latest migration missing");
+            var expectedCatalog = new Dictionary<int, CatalogSeedChecks.GuideRow>(publishedCatalog);
+            if (database == orphan)
+                expectedCatalog.Remove(-8);
+            await CatalogSeedChecks.AssertRows(db, expectedCatalog, "Clean or legacy catalog");
             Check(!await db.CalcVariants.AnyAsync(x => x.VariantId == -1 || x.ParentId == -1), "Legacy demo or parent link survived migration");
             Check(!await db.ComponentVariants.AnyAsync(x => x.VariantId == -1), "Retired demo components survived migration");
             Check(!await db.VariantHistories.AnyAsync(x => x.VariantId == -1), "Retired demo history survived migration");
@@ -97,7 +106,9 @@ try
                 Check(!await db.ComponentVariants.AnyAsync(x => x.VariantId == row.VariantId), "Snapshot materials unexpectedly linked to legacy components");
             }
         }
-        if (expected != null) Check(expected == await Snapshot(database, retainedOnly: true), "Upgrade changed retained rows, snapshots, components, history or descendant links");
+        if (expected != null)
+            Check(expected == await Snapshot(database, retainedOnly: true, includeCatalog: false),
+                "Upgrade changed retained rows, snapshots, components, history or descendant links");
         await using (var db = Context(database))
         {
             var custom = Row("positive ID after seed"); db.Add(custom); await db.SaveChangesAsync();
@@ -117,11 +128,66 @@ try
         catch (PostgresException exception) when (exception.SqlState == "22P02") { }
         Check(beforeRepeat == await Snapshot(database), "Rejected JSON write changed data");
     }
+    await CheckEditedCatalog(editedCatalog);
     Console.WriteLine("FE-DEMO-01 / BE-LEGACY-DEMO-01 storage passed: clean/upgrade migration, legacy demo and orphan history removal, retained descendants and history, independent golden inputs/settings, timestamps, owners, positive IDs, repeat migration and JSON storage.");
+    Console.WriteLine("BE-SLAG-CATALOG-EXCEL-01 storage passed: complete XLSX source parity, eight clean guide rows, preserved edits/deletion/replacement, retained snapshots, component links and history, repeat migration.");
 }
 finally
 {
-    foreach (var database in databases) await Execute("postgres", $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)");
+    foreach (var database in databases.Append(editedCatalog)) await Execute("postgres", $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)");
+}
+
+async Task CheckEditedCatalog(string database)
+{
+    Dictionary<int, CatalogSeedChecks.GuideRow> before;
+    await using (var old = Context(database))
+    {
+        await old.GetService<IMigrator>().MigrateAsync(CatalogSeedChecks.PreviousMigration);
+        var seeds = await old.ComponentsGuide.ToDictionaryAsync(row => row.ComponentId);
+        Check(seeds.Count == 8 && seeds.Values.All(row => row.FeOContent is null), "V1 catalog upgrade fixture");
+        seeds[-2].ComponentName += " — имя изменено";
+        seeds[-4].FeOContent = 0;
+        seeds[-6].FeContent = MathF.BitIncrement(seeds[-6].FeContent);
+        var reusedId = seeds[-8];
+        old.ComponentsGuide.Remove(reusedId);
+        await old.SaveChangesAsync();
+
+        // The same ID and chemistry are reused for another owner.
+        reusedId.UserId = 701;
+        var userMaterial = new ComponentGuide { ComponentName = "user guide row", UserId = 701, FeContent = 52, FeOContent = 6 };
+        old.AddRange(reusedId, userMaterial);
+        var root = Row("working snapshot referencing catalog seed");
+        old.Add(root);
+        await old.SaveChangesAsync();
+        root.VariantName = "working snapshot revision 2";
+        await old.SaveChangesAsync();
+        Check(userMaterial.ComponentId > 0 && await old.ComponentVariants.AnyAsync(row => row.VariantId == root.VariantId && row.ComponentId == -1)
+            && await old.VariantHistories.AnyAsync(row => row.VariantId == root.VariantId), "Retained catalog upgrade fixtures");
+        before = await CatalogSeedChecks.ReadRows(old);
+    }
+
+    var snapshots = await Snapshot(database, includeCatalog: false);
+    var expected = new Dictionary<int, CatalogSeedChecks.GuideRow>(before) { [-1] = publishedCatalog[-1] };
+    var restored = before[-1];
+    Check(restored != expected[-1], "Untouched seed must actually change during the upgrade");
+    await using (var db = Context(database))
+    {
+        var migrator = db.GetService<IMigrator>();
+        await db.Database.MigrateAsync();
+        await CatalogSeedChecks.AssertRows(db, expected, "Upgrade with catalog edits");
+        Check(snapshots == await Snapshot(database, includeCatalog: false),
+            "Catalog migration changed stored snapshots, component links, or history");
+        await migrator.MigrateAsync(CatalogSeedChecks.PreviousMigration);
+        await CatalogSeedChecks.AssertRows(db, before, "Rollback with catalog edits");
+        Check(snapshots == await Snapshot(database, includeCatalog: false),
+            "Catalog rollback changed stored snapshots, component links, or history");
+        await db.Database.MigrateAsync();
+        await CatalogSeedChecks.AssertRows(db, expected, "Reapply with catalog edits");
+    }
+    var beforeRepeat = await Snapshot(database);
+    await using var repeat = Context(database);
+    await repeat.Database.MigrateAsync();
+    Check(beforeRepeat == await Snapshot(database), "Repeated migration changed an edited catalog or its dependants");
 }
 
 SlagModeContext Context(string database) => new(new DbContextOptionsBuilder<SlagModeContext>().UseNpgsql(Connection(database)).Options);
@@ -133,18 +199,21 @@ CalcVariant Row(string name, int? parent = null) => new()
     ComponentVariants = [new() { ComponentId = -1, ComponentName = "independent saved composition", Consumption = 100, FeContent = 50 }]
 };
 async Task Execute(string database, string sql) { await using var db = new NpgsqlConnection(Connection(database)); await db.OpenAsync(); await using var command = new NpgsqlCommand(sql, db); await command.ExecuteNonQueryAsync(); }
-async Task<string?> Snapshot(string database, bool retainedOnly = false, bool detachRetiredParent = false)
+async Task<string?> Snapshot(string database, bool retainedOnly = false, bool detachRetiredParent = false, bool includeCatalog = true)
 {
     await using var db = new NpgsqlConnection(Connection(database)); await db.OpenAsync();
     var variant = detachRetiredParent
         ? """CASE WHEN v."ParentId" = -1 THEN to_jsonb(v) || '{"ParentId":null}'::jsonb ELSE to_jsonb(v) END"""
         : "to_jsonb(v)";
+    var catalog = includeCatalog
+        ? """, 'guides', (SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g)"""
+        : "";
     await using var command = new NpgsqlCommand($"""
         SELECT jsonb_build_object(
         'variants',(SELECT jsonb_agg({variant} ORDER BY "VariantId") FROM "CalcVariants" v {(retainedOnly ? "WHERE \"VariantId\" NOT IN (-1,-101,-102)" : "")}),
         'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c {(retainedOnly ? "WHERE \"VariantId\" <> -1" : "")}),
-        'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h {(retainedOnly ? "WHERE \"VariantId\" <> -1" : "")}),
-        'guides',(SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g))::text
+        'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY "VariantId","Revision") FROM "VariantHistories" h {(retainedOnly ? "WHERE \"VariantId\" <> -1" : "")})
+        {catalog})::text
         """, db);
     return (await command.ExecuteScalarAsync())?.ToString();
 }

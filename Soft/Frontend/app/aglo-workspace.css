@@ -54,7 +54,7 @@
 .aglo-fields legend { padding-inline: 5px; font-weight: 700; color: var(--ink); }
 .aglo-fields fieldset .error[role="alert"] { margin-bottom: 8px; }
 .aglo-fields .aglo-charge { margin-bottom: 10px; background: #f6f8fa; }
-.aglo-charge button { margin-top: 10px; }
+.aglo-charge > .aglo-actions > button { margin-top: 10px; }
 .aglo-field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));

@@ -66,8 +66,13 @@ export function chargeDraft(rowId: number, component?: AgloInput['chargeComponen
   return { ...draftFields(chargeFields, component), name: component?.name ?? '', rowId };
 }
 
-export function applyChargeComponent(row: AgloDraft['chargeComponents'][number], component: ChargeComposition & { name: string }) {
-  return { ...row, ...draftFields(chargeCompositionFields, component), name: component.name };
+export function applyChargeComponent(row: AgloDraft['chargeComponents'][number],
+  component: Partial<Fields<typeof chargeCompositionFields, number | null>> & { name: string }) {
+  const composition = Object.fromEntries(chargeCompositionFields.map(({ key }) => {
+    const value = component[key] ?? 0;
+    return [key, typeof value === 'number' ? (Object.is(value, -0) ? '-0' : String(value)) : 'Некорректное значение'];
+  })) as Fields<typeof chargeCompositionFields, string>;
+  return { ...row, ...composition, name: component.name };
 }
 
 export function agloDraft(input?: AgloInput): AgloDraft {

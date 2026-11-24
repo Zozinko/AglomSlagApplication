@@ -1,4 +1,5 @@
 import { typedInput } from '../../AglomSlagServer/wwwroot/api.js';
+import { materialKeys } from './catalog-api';
 import type { CalculationSnapshot, ComponentGuide, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
 import type { WorkspaceApi } from './workspace-api';
 
@@ -45,7 +46,7 @@ export async function createManualBaseVariant(api: WorkspaceApi, id: number, ver
 
 export async function readSlagMaterials(api: WorkspaceApi) {
   const { componentGuides } = await graph<{ componentGuides: ComponentGuide[] }>(
-    api, '{componentGuides{componentId componentName userId feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content}}',
+    api, `{componentGuides{componentId componentName userId ${materialKeys.join(' ')}}}`,
     {}
   );
   return componentGuides;

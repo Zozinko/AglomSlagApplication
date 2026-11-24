@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { materialComposition, materialKeys } from '../lib/catalog-api';
 import { readSlagMaterials } from '../lib/slag-api';
-import { fieldValue, isNewSlagTab, isProject, operationError, type NewSlagTab, type SlagTab } from '../lib/slag-draft';
-import { baselineGroups, fieldDefinition, materialGroups } from '../lib/slag-fields';
+import { fieldValue, isNewSlagTab, isProject, type NewSlagTab, type SlagTab } from '../lib/slag-draft';
+import { baselineGroups, fieldDefinition, materialChemistry, materialGroups } from '../lib/slag-fields';
 import { chemistry, type ComponentGuide } from '../lib/slag-types';
 import type { Furnace, WorkspaceApi } from '../lib/workspace-api';
+import { CatalogPicker } from './catalog-picker';
 
 type EditorProps = {
   tab: SlagTab;
@@ -88,71 +90,17 @@ function NewVariantMetadata({ tab, furnaces, onMetadata }: {
   </>;
 }
 
-function MaterialPicker({ api, active, syncUser, onSelect }: { api: WorkspaceApi; active?: boolean; syncUser: () => void; onSelect: (guide: ComponentGuide) => void }) {
-  const id = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const sequence = useRef(0);
-  const [materials, setMaterials] = useState<ComponentGuide[] | null>(null);
-  const [error, setError] = useState('');
-  const [selected, setSelected] = useState('');
-
-  useEffect(() => {
-    if (active === false && dialog.current?.open) dialog.current.close();
-  }, [active]);
-
-  async function show() {
-    dialog.current?.showModal();
-    const current = ++sequence.current;
-    setMaterials(null);
-    setSelected('');
-    setError('');
-    try {
-      const result = await readSlagMaterials(api);
-      if (current === sequence.current) setMaterials(result);
-    } catch (error) {
-      if (current === sequence.current) setError(operationError(error));
-    } finally {
-      syncUser();
-    }
-  }
-
-  function add() {
-    const guide = materials?.find(item => String(item.componentId) === selected);
-    if (!guide) return;
-    onSelect(guide);
-    dialog.current?.close();
-  }
-
-  return (
-    <>
-      <button type="button" onClick={show}>Выбрать из справочника</button>
-      <dialog className="records-dialog slag-dialog" ref={dialog} aria-labelledby={id} onClose={() => { sequence.current++; }}>
-        <h2 id={id}>Железорудный материал из справочника</h2>
-        {!materials && !error && <p role="status">Загрузка материалов…</p>}
-        {error && <p className="error" role="alert">{error}</p>}
-        {materials?.length === 0 && <p>В справочнике пока нет доступных материалов.</p>}
-        {!!materials?.length && (
-          <label>Материал
-            <select value={selected} onChange={event => setSelected(event.target.value)}>
-              <option value="">Выберите материал</option>
-              {materials.map(item => <option key={item.componentId} value={item.componentId}>{item.componentName} · ID {item.componentId} · владелец {item.userId}</option>)}
-            </select>
-          </label>
-        )}
-        <div className="slag-toolbar">
-          <button className="primary" type="button" onClick={add} disabled={selected === ''}>Добавить материал</button>
-          <form method="dialog"><button>Отмена</button></form>
-        </div>
-      </dialog>
-    </>
-  );
-}
+const materialColumns = materialKeys.map(key => ({ key, label: `${materialComposition[key]}, мас. %` }));
 
 export function SlagEditor({ tab, furnaces, api, active, syncUser, onEdit, onMetadata, onMaterial }: EditorProps) {
   const { draftSnapshot, serverVariant } = tab;
   const readOnly = !!serverVariant?.isImport || isProject(draftSnapshot);
   const pathsWithIssues = [...Object.keys(tab.invalidFields), ...tab.issues.map(issue => issue.path ?? '')];
   const hasIssues = (prefix: string) => pathsWithIssues.some(path => path === prefix || path.startsWith(prefix + '.'));
+  async function loadMaterials() {
+    try { return await readSlagMaterials(api); }
+    finally { syncUser(); }
+  }
   const group = (prefix: string, keys: readonly string[]) => (
     <div className="slag-fields">
       {keys.map(key => <EditorField key={key} path={`${prefix}.${key}`} tab={tab} readOnly={readOnly} onEdit={onEdit} />)}
@@ -166,7 +114,7 @@ export function SlagEditor({ tab, furnaces, api, active, syncUser, onEdit, onMet
         <EditorField path="baseline.name" kind="text" tab={tab} readOnly={readOnly} onEdit={onEdit} />
         {isNewSlagTab(tab) && <NewVariantMetadata tab={tab} furnaces={furnaces} onMetadata={onMetadata} />}
       </div>
-      <p className="slag-note">Пустое поле означает отсутствие данных. 0 означает известное нулевое значение.</p>
+      <p className="slag-note">Пустое поле означает отсутствие данных.</p>
       <Section title="Основные показатели" initiallyOpen hasErrors={baselineGroups.baseline.some(key => hasIssues('baseline.' + key))}>
         {group('baseline', baselineGroups['baseline'])}
       </Section>
@@ -197,18 +145,23 @@ export function SlagEditor({ tab, furnaces, api, active, syncUser, onEdit, onMet
                 <legend>{row.name || `Материал ${index + 1}`}</legend>
                 <div className="slag-material-main">
                   <EditorField path={path + '.name'} kind="text" tab={tab} readOnly={readOnly} onEdit={onEdit} />
-                  {['amount', 'moisturePct', 'reducibility'].map(key => <EditorField key={key} path={`${path}.${key}`} tab={tab} readOnly={readOnly} onEdit={onEdit} />)}
+                  <EditorField path={`${path}.amount`} tab={tab} readOnly={readOnly} onEdit={onEdit} />
                   {!readOnly && <button className="slag-danger" type="button" onClick={() => onMaterial(materialGroup, index)} aria-label={`Убрать материал ${row.name || index + 1}`}>Убрать</button>}
                 </div>
                 <div className="slag-material-chemistry">
-                  {chemistry.map(key => <EditorField key={key} path={`${path}.composition.${key}`} tab={tab} readOnly={readOnly} onEdit={onEdit} />)}
+                  {materialChemistry(materialGroup, row.name).map(key => <EditorField key={key}
+                    path={`${path}.composition.${key}`} tab={tab} readOnly={readOnly} onEdit={onEdit} />)}
                 </div>
               </fieldset>
             );
           })}
           {!readOnly && <div className="slag-toolbar">
             <button type="button" onClick={() => onMaterial(materialGroup)}>Добавить материал</button>
-            {materialGroup === 'ironOreMaterials' && <MaterialPicker api={api} active={active} syncUser={syncUser} onSelect={guide => onMaterial(materialGroup, undefined, guide)} />}
+            {materialGroup === 'ironOreMaterials' && <CatalogPicker active={active} load={loadMaterials}
+              title="Железорудный материал из справочника" empty="В справочнике пока нет доступных материалов."
+              applyLabel="Добавить материал" columns={materialColumns}
+              describe={({ componentId, componentName, userId }) => ({ id: componentId, name: componentName, owner: userId })}
+              onSelect={guide => onMaterial(materialGroup, undefined, guide)} />}
           </div>}
         </Section>
       ))}

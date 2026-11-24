@@ -1,5 +1,5 @@
 import { draftCalcDate, fieldValue, operationError, type FieldIssue, type SlagTab } from './slag-draft';
-import { chemistry, slagOxides, type Preset, type SlagSnapshot } from './slag-types';
+import { chemistry, oreChemistry, slagOxides, type Preset, type SlagSnapshot } from './slag-types';
 import { requestErrorCode } from './request-error';
 
 type Field = { label: string; unit?: string; description?: string; min?: number; max?: number };
@@ -70,8 +70,13 @@ const requiredBase = [
   'hotMetal.p', 'hotMetal.ti', 'slag.caO', 'slag.siO2', 'slag.al2O3', 'slag.mgO', 'slag.s', 'slag.tiO2',
   'coke.rateKgPerTHm', 'coke.ashPct', 'coke.sulfurPct', 'coke.volatilesPct'
 ];
-const coreMaterialOxides = ['caO', 'siO2', 'al2O3', 'mgO', 'mnO', 'tiO2', 's'];
+const fluxChemistry = ['caO', 'siO2', 'al2O3', 'mgO', 'mnO', 'tiO2', 's'] as const;
 const positive = ['baseline.productivityTDay', 'baseline.hotMetalTemperatureC', 'baseline.coke.rateKgPerTHm'];
+
+export function materialChemistry(group: keyof typeof materialGroups, name: string) {
+  if (group === 'ironOreMaterials') return oreChemistry;
+  return name.toLowerCase().includes('извест') ? [...fluxChemistry, 'lossOnIgnition'] as const : fluxChemistry;
+}
 
 export function fieldDefinition(path: string, snapshot?: SlagSnapshot, preset?: Preset): Field | undefined {
   if (path.endsWith('.name') && /\.(ironOreMaterials|fluxes)\./.test(path)) return { label: 'Название материала' };
@@ -115,8 +120,11 @@ export function validateSlag(tab: SlagTab, snapshot: SlagSnapshot, action: 'calc
     if (issues.has(path)) return;
     const value: unknown = fieldValue(snapshot, path);
     const field = fieldDefinition(path);
-    if (value == null && required) issues.set(path, 'Заполните поле.');
-    if (typeof value === 'number' && field) {
+    if (value == null) {
+      if (required) issues.set(path, 'Заполните поле.');
+    } else if (typeof value !== 'number' || !Number.isFinite(value)) {
+      issues.set(path, 'Введите конечное число.');
+    } else if (field) {
       const message = invalidNumber(field, value);
       if (message) issues.set(path, message);
     }
@@ -156,10 +164,7 @@ export function validateSlag(tab: SlagTab, snapshot: SlagSnapshot, action: 'calc
       requireNumber(`${prefix}.amount`, true);
       if ((row.amount ?? 0) <= 0) return;
 
-      const oxides = [...coreMaterialOxides];
-      if (group === 'ironOreMaterials') oxides.push('fe', 'feO');
-      else if (row.name.toLowerCase().includes('извест')) oxides.push('lossOnIgnition');
-      for (const oxide of oxides) requireNumber(`${prefix}.composition.${oxide}`, true);
+      for (const oxide of materialChemistry(group, row.name)) requireNumber(`${prefix}.composition.${oxide}`, true);
     });
   }
   if (calculation && snapshot.baseline.ironOreMaterials.every(row => row.amount != null)

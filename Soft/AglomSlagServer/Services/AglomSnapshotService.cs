@@ -19,8 +19,9 @@ public sealed class AglomSnapshotService(IDbContextFactory<AgloContext> contexts
     {
         ValidateName(name);
         AglomInputValidation.Validate(input);
-        var userId = actor.UserId;
-        var snapshot = receipts.Verify(calculationReceipt, userId, input);
+        var actorId = actor.UserId;
+        var snapshot = receipts.Verify(calculationReceipt, actorId, input);
+        var ownerId = actorId;
         await using var context = await contexts.CreateDbContextAsync();
         if (parentId.HasValue)
         {
@@ -28,12 +29,14 @@ public sealed class AglomSnapshotService(IDbContextFactory<AgloContext> contexts
                 .Select(x => (int?)x.UserId).SingleOrDefaultAsync();
             if (!parentOwner.HasValue)
                 throw new ApiException(PublicErrorCodes.ReferenceNotFound, "Исходный расчёт не найден.");
-            if (parentOwner.Value != userId)
+            if (parentOwner.Value != actorId && !actor.Admin)
                 throw new ApiException(PublicErrorCodes.Forbidden, "Создать версию можно только от собственного расчёта.");
+            // The parent and all its versions share one owner, even when the author is an administrator.
+            ownerId = parentOwner.Value;
         }
         var entity = new AglomCalculation
         {
-            UserId = userId, Name = name.Trim(), ParentId = parentId,
+            UserId = ownerId, Name = name.Trim(), ParentId = parentId,
             InputJson = JsonSerializer.Serialize(snapshot.Input),
             ResultJson = JsonSerializer.Serialize(snapshot.Result)
         };

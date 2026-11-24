@@ -398,6 +398,7 @@ type ComponentGuide {
   componentName: String!
   userId: Int!
   feContent: Float!
+  feOContent: Float
   siO2Content: Float!
   al2O3Content: Float!
   caOContent: Float!
@@ -866,6 +867,7 @@ input ComponentGuideInput {
   componentName: String!
   userId: Int!
   feContent: Float!
+  feOContent: Float
   siO2Content: Float!
   al2O3Content: Float!
   caOContent: Float!

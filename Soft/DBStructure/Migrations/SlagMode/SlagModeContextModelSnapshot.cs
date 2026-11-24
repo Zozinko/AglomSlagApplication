@@ -214,6 +214,9 @@ namespace DBStructure.Migrations.SlagMode
                     b.Property<float>("FeContent")
                         .HasColumnType("real");
 
+                    b.Property<float?>("FeOContent")
+                        .HasColumnType("real");
+
                     b.Property<float>("MgOContent")
                         .HasColumnType("real");
 
@@ -238,119 +241,7 @@ namespace DBStructure.Migrations.SlagMode
 
                     b.ToTable("ComponentsGuide");
 
-                    b.HasData(
-                        new
-                        {
-                            ComponentId = -1,
-                            Al2O3Content = 1.75f,
-                            CaOContent = 8.72f,
-                            ComponentName = "агломерат а/ф № 2 и 3",
-                            FeContent = 58.5f,
-                            MgOContent = 1.63f,
-                            MnOContent = 0.19f,
-                            SContent = 0.028f,
-                            SiO2Content = 5.88f,
-                            TiO2Content = 0.24f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -2,
-                            Al2O3Content = 1.76f,
-                            CaOContent = 8.86f,
-                            ComponentName = "агломерат а/ф № 4",
-                            FeContent = 58.3f,
-                            MgOContent = 1.64f,
-                            MnOContent = 0.19f,
-                            SContent = 0.028f,
-                            SiO2Content = 5.95f,
-                            TiO2Content = 0.24f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -3,
-                            Al2O3Content = 1.21f,
-                            CaOContent = 4.02f,
-                            ComponentName = "окатыши ССГПО",
-                            FeContent = 62.6f,
-                            MgOContent = 0.99f,
-                            MnOContent = 0.16f,
-                            SContent = 0.067f,
-                            SiO2Content = 3.7f,
-                            TiO2Content = 0.32f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -4,
-                            Al2O3Content = 0.25f,
-                            CaOContent = 0.4f,
-                            ComponentName = "ЛебГОК",
-                            FeContent = 65.7f,
-                            MgOContent = 0.22f,
-                            MnOContent = 0.05f,
-                            SContent = 0.01f,
-                            SiO2Content = 5.17f,
-                            TiO2Content = 0f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -5,
-                            Al2O3Content = 2.59f,
-                            CaOContent = 1.28f,
-                            ComponentName = "КачГОК",
-                            FeContent = 60.4f,
-                            MgOContent = 2.9f,
-                            MnOContent = 0.23f,
-                            SContent = 0.02f,
-                            SiO2Content = 4.36f,
-                            TiO2Content = 2.66f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -6,
-                            Al2O3Content = 0.23f,
-                            CaOContent = 1.49f,
-                            ComponentName = "МихГОК",
-                            FeContent = 63.3f,
-                            MgOContent = 0.25f,
-                            MnOContent = 0.04f,
-                            SContent = 0.01f,
-                            SiO2Content = 7.25f,
-                            TiO2Content = 0f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -7,
-                            Al2O3Content = 0.74f,
-                            CaOContent = 0.25f,
-                            ComponentName = "Сварочный шлак",
-                            FeContent = 69.8f,
-                            MgOContent = 0.39f,
-                            MnOContent = 0.84f,
-                            SContent = 0.02f,
-                            SiO2Content = 4.3f,
-                            TiO2Content = 0f,
-                            UserId = -1
-                        },
-                        new
-                        {
-                            ComponentId = -8,
-                            Al2O3Content = 2f,
-                            CaOContent = 8.5f,
-                            ComponentName = "Королёк",
-                            FeContent = 68.4f,
-                            MgOContent = 3.1f,
-                            MnOContent = 0.98f,
-                            SContent = 0.11f,
-                            SiO2Content = 6.8f,
-                            TiO2Content = 0.34f,
-                            UserId = -1
-                        });
+                    b.HasData(SlagModeCatalogSeed.V2());
                 });
 
             modelBuilder.Entity("DBStructure.Entities.SlagMode.ComponentVariant", b =>

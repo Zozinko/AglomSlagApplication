@@ -23,6 +23,8 @@
   <ItemGroup>
     <EmbeddedResource Include="SeedData/Aglo/V1/*.json" />
     <EmbeddedResource Include="SeedData/SlagMode/V1/*.json" />
+    <EmbeddedResource Include="SeedData/SlagMode/Catalog/V1/component-guide.json" />
+    <EmbeddedResource Include="SeedData/SlagMode/Catalog/V2/component-guide.json" />
   </ItemGroup>
 
   <ItemGroup>

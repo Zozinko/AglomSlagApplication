@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { graphql, expectErrors } from './helpers.mjs';
 import { roleTokens } from './full-variant-data.mjs';
 import {
-  aglomFixture, aglomInput, calculate, read, rename, remove, summaryFields,
+  aglomFixture, aglomInput, calculate, read, rename, remove, save, summaryFields,
 } from './aglom-helper.mjs';
 
 function versionFixture(t, token) {
@@ -120,36 +120,55 @@ test('AGLO-03: editing and calculating a draft do not create versions, and faile
   }
 });
 
-test('AGLO-03: users and administrators branch only from their own versions; inaccessible parents leave both trees intact', async t => {
+test('BE-AGLO-ADMIN-BRANCH-01: administrators can branch from a foreign version using their own receipt', async t => {
   const tokens = await roleTokens();
-  const userFixture = versionFixture(t, tokens.user);
-  const adminFixture = versionFixture(t, tokens.admin);
-  const roots = {
-    user: await userFixture.add(changedInput(2), 'user root'),
-    admin: await adminFixture.add(changedInput(2.1), 'admin root'),
-  };
-  assert.deepEqual(await history(roots.admin.id, tokens.user), []);
-  for (const role of ['user', 'admin']) {
-    const token = tokens[role];
-    const own = roots[role];
-    const foreign = roots[role === 'user' ? 'admin' : 'user'];
-    const ownTree = await history(own.id, token);
-    const foreignTree = await history(foreign.id, tokens.admin);
-    const count = await totalCount(token);
-    const input = changedInput(2.2);
-    const result = await calculate(input, token);
-    for (const parentId of [foreign.id, 2147483647]) {
-      expectErrors(await rawSave('unauthorized child', input, result.calculationReceipt, parentId, token),
-        { code: parentId === foreign.id ? 'FORBIDDEN' : 'REFERENCE_NOT_FOUND' });
-      assert.equal(await totalCount(token), count);
-      assert.deepEqual(await history(own.id, token), ownTree);
-      assert.deepEqual(await history(foreign.id, tokens.admin), foreignTree);
-    }
-    assert.deepEqual(await history(2147483647, token), []);
-    const ownFixture = role === 'user' ? userFixture : adminFixture;
-    const allowedChild = await ownFixture.add(input, `${role} own child`, own.id);
-    assert.equal(allowedChild.userId, own.userId);
-    assert.equal(allowedChild.parentId, own.id);
-    assert.deepEqual((await history(own.id, token)).map(x => x.id), [own.id, allowedChild.id]);
+  const ids = [];
+  t.after(async () => {
+    for (const id of ids.toReversed()) assert.equal(await remove(id, tokens.admin), true);
+  });
+  async function add(input, name, token, parentId = null, result) {
+    const saved = await save(input, result ?? await calculate(input, token), name, parentId, token);
+    ids.push(saved.id);
+    return saved;
   }
+  const roots = {
+    user: await add(changedInput(2), 'user root', tokens.user),
+    admin: await add({ ...changedInput(2.1), userId: -1 }, 'admin root', tokens.admin),
+  };
+  assert.notEqual(roots.user.userId, roots.admin.userId, 'root owner comes from the actor');
+  assert.deepEqual(await history(roots.admin.id, tokens.user), []);
+  assert.equal(await read(roots.admin.id, tokens.user), null);
+  const userTree = await history(roots.user.id, tokens.user);
+  const adminTree = await history(roots.admin.id, tokens.admin);
+  const before = await totalCount(tokens.admin);
+  const input = changedInput(2.2);
+  const userResult = await calculate(input, tokens.user);
+  const adminResult = await calculate(input, tokens.admin);
+  for (const [token, receipt, parentId, code] of [
+    [tokens.user, userResult, roots.admin.id, 'FORBIDDEN'],
+    [tokens.admin, userResult, roots.user.id, 'VALIDATION_FAILED'],
+    [tokens.user, userResult, 2147483647, 'REFERENCE_NOT_FOUND'],
+    [tokens.admin, adminResult, 2147483647, 'REFERENCE_NOT_FOUND'],
+  ]) {
+    expectErrors(await rawSave('rejected child', input, receipt.calculationReceipt, parentId, token), { code });
+  }
+  assert.equal(await totalCount(tokens.admin), before);
+  assert.deepEqual(await history(roots.user.id, tokens.user), userTree);
+  assert.deepEqual(await history(roots.admin.id, tokens.admin), adminTree);
+
+  const child = await add({ ...input, userId: roots.admin.userId }, 'admin-created child', tokens.admin, roots.user.id, adminResult);
+  const grandson = await add(changedInput(2.3), 'admin-created grandchild', tokens.admin, child.id);
+  const userChild = await add(changedInput(2.4), 'owner-created child', tokens.user, child.id);
+  const adminChild = await add(changedInput(2.5), 'admin owns branch', tokens.admin, roots.admin.id);
+  assert.equal(adminChild.userId, roots.admin.userId);
+  assert.deepEqual(await history(adminChild.id, tokens.user), []);
+  const tree = await history(grandson.id, tokens.user);
+  assert.deepEqual(tree.map(({ id, parentId, userId }) => [id, parentId, userId]), [
+    [roots.user.id, null, roots.user.userId], [child.id, roots.user.id, roots.user.userId],
+    [grandson.id, child.id, roots.user.userId], [userChild.id, child.id, roots.user.userId],
+  ]);
+  assert.deepEqual(await history(child.id, tokens.admin), tree);
+  assert.deepEqual(stable(await read(child.id, tokens.user)), stable(child));
+  assert.deepEqual(stable(await read(roots.user.id, tokens.admin)), stable(roots.user));
+  assert.deepEqual(stable(await read(roots.admin.id, tokens.admin)), stable(roots.admin));
 });

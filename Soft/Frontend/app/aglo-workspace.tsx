@@ -79,6 +79,7 @@ export function AgloWorkspace({ api: transport, user, active, signingOut, syncUs
   const parsed = useMemo(() => showInputErrors ? parseAgloDraft(draft) : null, [draft, showInputErrors]);
   const stale = calculation !== null && calculation.draft !== draft;
   const snapshot = view?.value;
+  const canEditCopy = !!snapshot && (user.admin || snapshot.userId === user.userId);
   const hasChildren = !!view?.branch?.value?.some(item => item.parentId === view.id);
   const branchKnown = !!view?.branch?.value?.some(item => item.id === view.id);
   const materialReady = calculation?.result.components.filter(row => row.componentName === 'Итог').length === 1;
@@ -392,13 +393,14 @@ export function AgloWorkspace({ api: transport, user, active, signingOut, syncUs
               <button type="button" disabled={busy || recalculating} onClick={() => recalculate(snapshot)}>
                 {recalculating ? 'Расчёт…' : 'Рассчитать сохранённый ввод'}
               </button>
-              <button type="button" className="primary" disabled={busy || snapshot.userId !== user.userId}
-                onClick={() => startDraft(snapshot)}>Создать дочерний расчёт</button>
+              <button type="button" className="primary" disabled={busy || !canEditCopy}
+                onClick={() => startDraft(snapshot)}>Редактировать копию</button>
               <button type="button" disabled={busy} onClick={() => openAction('rename')}>Переименовать</button>
               <button type="button" className="aglo-delete" disabled={busy || !branchKnown || hasChildren}
                 onClick={() => openAction('delete')}>Удалить</button>
             </div>
-            {snapshot.userId !== user.userId && <p>Создать дочерний расчёт можно только от своей записи.</p>}
+            {canEditCopy && <p>При сохранении копия станет дочерней версией.
+              {snapshot.userId !== user.userId && ` Владельцем новой версии будет пользователь № ${snapshot.userId}.`}</p>}
             {hasChildren && <p>Удаление доступно только для расчётов без дочерних версий.</p>}
             {!branchKnown && <p className={view.branch?.error ? 'error' : undefined} role="status">{view.branch?.error
               ?? (view.branch?.value ? 'Не удалось подтвердить доступность удаления. Обновите расчёт.' : 'Проверяем, есть ли дочерние версии…')}
@@ -421,6 +423,7 @@ export function AgloWorkspace({ api: transport, user, active, signingOut, syncUs
               {editing ? 'Отменить черновик' : 'Новый расчёт'}
             </button>}
           </div>
+          {parent && parent.userId !== user.userId && <p className="aglo-source">При сохранении владельцем дочерней версии будет пользователь № {parent.userId}.</p>}
           {notice && <p className={notice.error ? 'error' : undefined} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
           {unknownWrites.map(pending => <div key={pending.action} className="aglo-write-notice">
             <p className="error" role="alert">Сервер не подтвердил сохранение{pending.name && ` «${pending.name}»`}. {pending.action === 'history'

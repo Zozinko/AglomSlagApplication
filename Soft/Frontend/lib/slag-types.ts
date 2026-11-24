@@ -21,6 +21,7 @@ export type SlagVariant = Variant & LegacyColumns & {
 };
 
 export const chemistry = ['fe', 'feO', 'fe2O3', 'siO2', 'al2O3', 'caO', 'mgO', 'mnO', 'tiO2', 'p', 's', 'zn', 'lossOnIgnition', 'h2O', 'cr'] as const;
+export const oreChemistry = ['fe', 'feO', 'siO2', 'al2O3', 'caO', 'mgO', 's', 'mnO', 'tiO2'] as const;
 export const slagOxides = ['caO', 'siO2', 'al2O3', 'mgO', 's', 'tiO2', 'mnO', 'feO'] as const;
 
 type Numbers<K extends string> = Partial<Record<K, number | null>>;
@@ -100,5 +101,7 @@ export type SlagCalculation = CalculationSnapshot & {
 };
 
 export type ComponentGuide = {
-  componentId: number; componentName: string; userId: number;
-} & Record<'feContent' | 'siO2Content' | 'al2O3Content' | 'caOContent' | 'mgOContent' | 'sContent' | 'mnOContent' | 'tiO2Content', number>;
+  componentId: number; componentName: string; userId: number; feOContent: number | null;
+} & Record<`${Exclude<typeof oreChemistry[number], 'feO'>}Content`, number>;
+
+export type ComponentGuideInput = Omit<ComponentGuide, 'componentId' | 'feOContent'> & { feOContent?: number | null };

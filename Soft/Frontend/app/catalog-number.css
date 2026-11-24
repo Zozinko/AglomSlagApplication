@@ -1,0 +1,25 @@
+.catalog-number { display: inline-block; }
+.catalog-number-trigger {
+  border: 0;
+  padding: 2px 4px;
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.catalog-number-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px;
+  width: min(240px, calc(100vw - 16px));
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: white;
+  white-space: normal;
+  box-shadow: 0 4px 16px #172d4029;
+}
+.catalog-number-popup:popover-open { display: grid; gap: 8px; justify-items: start; }
+.catalog-number-popup label { width: 100%; }
+.catalog-number-popup p { font-size: 12px; overflow-wrap: anywhere; }

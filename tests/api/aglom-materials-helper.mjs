@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { success } from './aglom-helper.mjs';
-export const materialFields = 'componentId componentName userId feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content';
+export const legacyChemicalFields = ['fe','siO2','al2O3','caO','mgO','s','mnO','tiO2'];
+export const chemicalFields = ['feO', ...legacyChemicalFields];
+export const materialFields = `componentId componentName userId ${chemicalFields.map(field => `${field}Content`).join(' ')}`;
 export const materialQuery = `mutation($input:CalculateAglomInput!,$receipt:String!,$name:String){saveAglomMaterial(input:$input,calculationReceipt:$receipt,name:$name){${materialFields}}}`;
-export const chemicalFields = ['fe','siO2','al2O3','caO','mgO','s','mnO','tiO2'];
 export async function material(input, result, name, token) {
   return (await success(materialQuery, { input, receipt: result.calculationReceipt, name }, token)).saveAglomMaterial;
 }

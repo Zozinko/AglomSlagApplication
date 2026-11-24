@@ -1,6 +1,7 @@
 import { displayObject, getKnownField, setKnownField, numberInput } from '../../AglomSlagServer/wwwroot/state.js';
 import { requestError, requestErrorCode } from './request-error';
-import type { Coefficient, ComponentGuide, Material, Preset, SlagCalculation, SlagSaveInput, SlagSnapshot, SlagVariant } from './slag-types';
+import { oreChemistry, type Coefficient, type ComponentGuide, type Material, type Preset, type SlagCalculation,
+  type SlagSaveInput, type SlagSnapshot, type SlagVariant } from './slag-types';
 
 export type SlagView = 'input' | 'results' | 'charts' | 'origin';
 export type SlagOperation = 'calculate' | 'save' | 'delete';
@@ -236,14 +237,15 @@ export function editMaterials(tab: SlagTab, group: 'ironOreMaterials' | 'fluxes'
     if (guide) {
       material.componentGuideId = guide.componentId;
       material.name = guide.componentName;
-      material.composition = {
-        fe: guide.feContent, siO2: guide.siO2Content, al2O3: guide.al2O3Content, caO: guide.caOContent,
-        mgO: guide.mgOContent, s: guide.sContent, mnO: guide.mnOContent, tiO2: guide.tiO2Content
-      };
-      for (const [oxide, value] of Object.entries(material.composition)) {
+      for (const oxide of oreChemistry) {
+        const value = guide[`${oxide}Content`];
+        const effective = value ?? 0;
+        material.composition[oxide] = effective;
         draftSnapshot.values.push({
-          path: `baseline.ironOreMaterials[${material.rowId}].composition.${oxide}`,
-          origin: 'userInput', value, reason: `Материал из справочника №${guide.componentId}`
+          path: `baseline.${group}[${material.rowId}].composition.${oxide}`,
+          origin: value == null ? 'assumed' : 'userInput', value: effective,
+          reason: value == null ? `В материале из справочника №${guide.componentId} показатель отсутствует. Принято 0.`
+            : `Материал из справочника №${guide.componentId}`
         });
       }
     }

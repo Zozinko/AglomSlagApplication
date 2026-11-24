@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { graphqlWithCurrentVersion as graphql, example, componentInput, expectErrors } from '../api/helpers.mjs';
 import { fullFixture, fullInput, fullAdd, fullUpdate, fullRead, projectCreate, success,
   inputSnapshot, roleTokens } from '../api/full-variant-data.mjs';
@@ -29,14 +30,33 @@ test('REF-02: upgrading a populated legacy database preserves retained rows and 
     migrate('20261026125625_VariantOwnership');
     sql(`INSERT INTO "CalcVariants" SELECT (jsonb_populate_record(NULL::"CalcVariants",to_jsonb(v)||'{"VariantId":101,"VariantName":"legacy-owned","UserId":451,"ParentId":-1,"SlagSContent":0.37}'::jsonb)).* FROM "CalcVariants" v WHERE v."VariantId"=-1;
       INSERT INTO "ComponentVariants" SELECT (jsonb_populate_record(NULL::"ComponentVariants",to_jsonb(c)||'{"VariantId":101,"Consumption":1234.567}'::jsonb)).* FROM "ComponentVariants" c WHERE c."VariantId"=-1 AND c."ComponentId"=-1;`, database);
-    const state = () => JSON.parse(sql(`SELECT jsonb_build_object('variants',(SELECT jsonb_agg(to_jsonb(v)-'SnapshotJson'-'CalculationJson'-'Revision' ORDER BY "VariantId") FROM "CalcVariants" v WHERE "VariantId" IN (-2,101)),'components',(SELECT jsonb_agg(to_jsonb(c) ORDER BY "VariantId","ComponentId") FROM "ComponentVariants" c WHERE "VariantId"<>-1),'guides',(SELECT jsonb_agg(to_jsonb(g) ORDER BY "ComponentId") FROM "ComponentsGuide" g))::text;`, database));
-    const expected = state();
+    const state = (upgraded = false) => sql(`
+      SELECT jsonb_build_object(
+        'variants', ARRAY(SELECT to_jsonb(v) FROM "CalcVariants" v ORDER BY "VariantId"),
+        'components', ARRAY(SELECT to_jsonb(c) FROM "ComponentVariants" c ORDER BY "VariantId","ComponentId"),
+        'guides', ARRAY(SELECT to_jsonb(g) FROM "ComponentsGuide" g ORDER BY "ComponentId")
+        ${upgraded ? `, 'history', ARRAY(SELECT to_jsonb(h) FROM "VariantHistories" h ORDER BY "VariantId","Revision")` : ''}
+      )::text;`, database);
+    const retained = ({ variants, components }) => ({
+      variants: variants.filter(v => [-2, 101].includes(v.VariantId))
+        .map(({ SnapshotJson, CalculationJson, Revision, ...variant }) => variant),
+      components: components.filter(c => c.VariantId !== -1),
+    });
+    const expected = retained(JSON.parse(state()));
     const child = expected.variants.find(v => v.VariantId === 101);
     assert.equal(child.ParentId, -1);
     assert.equal(expected.components.length, 1);
     child.ParentId = null;
     migrate();
-    assert.deepEqual(state(), expected);
+    const postState = state(true);
+    const upgraded = JSON.parse(postState);
+    assert.deepEqual(retained(upgraded), expected);
+    const catalogPath = new URL('../../Soft/DBStructure/SeedData/SlagMode/Catalog/V2/component-guide.json', import.meta.url);
+    const expectedGuides = JSON.parse(readFileSync(catalogPath, 'utf8'))
+      .map(guide => Object.fromEntries(Object.entries(guide).map(([field, value]) => [field[0].toUpperCase() + field.slice(1), value])))
+      .sort((a, b) => a.ComponentId - b.ComponentId);
+    assert.equal(expectedGuides.length, 8);
+    assert.deepEqual(upgraded.guides, expectedGuides, 'all guide rows and fields match the V2 catalog');
     assert.equal(sql('SELECT count(*) FROM "CalcVariants";', database), '4');
     assert.equal(sql('SELECT count(*) FROM "ComponentVariants" WHERE "VariantId"=-1;', database), '0');
     assert.equal(sql('SELECT count(*) FROM "CalcVariants" WHERE "VariantId" IN (-101,-102) AND "SnapshotJson" IS NOT NULL;', database), '2');
@@ -45,7 +65,8 @@ test('REF-02: upgrading a populated legacy database preserves retained rows and 
     assert.equal(sql(`SELECT count(*) FROM information_schema.columns WHERE table_name='CalcVariants' AND data_type='real' AND is_nullable='YES';`, database), '20');
     assert.equal(sql(`SELECT data_type||':'||is_nullable FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='SnapshotJson';`, database), 'jsonb:YES');
     assert.equal(sql(`SELECT column_default IS NULL FROM information_schema.columns WHERE table_name='CalcVariants' AND column_name='SlagSContent';`, database), 't');
-    migrate(); assert.deepEqual(state(), expected, 'repeated migration is idempotent');
+    migrate();
+    assert.equal(state(true), postState, 'repeated migration preserves the entire upgraded state');
   } finally { sql(`DROP DATABASE "${database}" WITH (FORCE);`, 'postgres'); }
 });
 

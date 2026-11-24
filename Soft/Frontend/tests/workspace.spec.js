@@ -942,7 +942,7 @@ test('SlagMode validates a new empty root and turns its first late save into an 
   const creationResponse = deferred();
   const mutations = [];
   const guide = { componentId: 9, componentName: 'Тестовый агломерат', userId: engineer.userId,
-    feContent: 56.25, siO2Content: 7.2, al2O3Content: 2, caOContent: 6, mgOContent: 0, sContent: 0.1, mnOContent: 0.2, tiO2Content: 0.3 };
+    feContent: 56.25, feOContent: null, siO2Content: 7.2, al2O3Content: 2, caOContent: 6, mgOContent: 0, sContent: 0.1, mnOContent: 0.2 };
   await openExport(page, async ({ query, variables }) => {
     if (query.includes('login(')) return session(engineer);
     if (query.includes('blastFurnaces')) return furnaces;
@@ -1018,16 +1018,26 @@ test('SlagMode validates a new empty root and turns its first late save into an 
   for (const [key, value] of Object.entries(fields)) await panel.locator(`input[name="baseline.${key}"]`).fill(String(value));
   await panel.getByRole('button', { name: 'Выбрать из справочника' }).click();
   const picker = page.getByRole('dialog', { name: 'Железорудный материал из справочника' });
-  await picker.getByRole('combobox', { name: 'Материал' }).selectOption('9');
+  await picker.getByRole('radio', { name: /Тестовый агломерат/ }).check();
   await picker.getByRole('button', { name: 'Добавить материал' }).click();
   const material = panel.getByRole('group', { name: guide.componentName });
   await expect(material.getByLabel('MgO', { exact: true })).toHaveValue('0');
-  await expect(material.getByLabel('FeO', { exact: true })).toBeEmpty();
+  await expect(material.getByLabel('FeO', { exact: true })).toHaveValue('0');
+  await expect(material.getByLabel('TiO₂', { exact: true })).toHaveValue('0');
   await material.getByLabel('Расход', { exact: true }).fill('1000');
-  await material.getByLabel('FeO', { exact: true }).fill('5');
   await calculate.click();
   await expect(panel.getByText('Расчёт выполнен.')).toBeVisible();
   expect(mutations.map(([operation]) => operation)).toEqual(['calculate']);
+  const { baseline, values } = mutations[0][1].input;
+  const [selected] = baseline.ironOreMaterials;
+  expect(selected.composition).toEqual({ fe: 56.25, feO: 0, siO2: 7.2, al2O3: 2, caO: 6, mgO: 0, s: 0.1, mnO: 0.2, tiO2: 0 });
+  expect(selected).not.toHaveProperty('moisturePct');
+  expect(selected).not.toHaveProperty('reducibility');
+  const provenance = field => values.find(value => value.path === `baseline.ironOreMaterials[${selected.rowId}].composition.${field}`);
+  for (const field of ['feO', 'tiO2']) expect(provenance(field)).toMatchObject({
+    origin: 'ASSUMED', value: 0, reason: expect.stringContaining('показатель отсутствует'),
+  });
+  expect(provenance('mgO')).toMatchObject({ origin: 'USER_INPUT', value: 0 });
   await panel.getByRole('button', { name: 'Исходные данные' }).click();
   await save.click();
   await creationStarted.promise;
@@ -1044,7 +1054,7 @@ test('SlagMode validates a new empty root and turns its first late save into an 
   const [, sent] = mutations[1];
   expect(sent.input).toMatchObject({ bfId: 0, calcDate: '2026-11-20T00:00:00.000Z', variantName: 'Новый шлаковый вариант',
     isImport: false, snapshot: { periodKind: 'BASE', baseline: { productivityTDay: 3600,
-      ironOreMaterials: [{ componentGuideId: 9, amount: 1000, composition: { mgO: 0, feO: 5 } }] },
+      ironOreMaterials: [{ componentGuideId: 9, amount: 1000, composition: { mgO: 0, feO: 0, tiO2: 0 } }] },
       coefficients: mutations[0][1].input.coefficients, limits: mutations[0][1].input.limits },
     calculation: { inputHash: 'test-input-hash' } });
   expect(records.get(61).parentId).toBeNull();
@@ -1277,22 +1287,39 @@ test('scenario restore reconciles an uncertain reply before retrying and opens s
 });
 
 test('SlagMode copies guide chemistry into the draft and deletes only the confirmed leaf', async ({ page }) => {
-  const parent = fullRecord(40, { variantName: 'Родитель' });
+  const original = savedSnapshot();
+  const [existingMaterial] = original.baseline.ironOreMaterials;
+  existingMaterial.moisturePct = 2.75;
+  existingMaterial.reducibility = 60.5;
+  Object.assign(existingMaterial.composition, { fe2O3: 65.125, p: 0.21, zn: 0.09, lossOnIgnition: 1.75, h2O: 2.5, cr: 0.015 });
+  original.baseline.fluxes = [{ rowId: 'test.lime', name: 'Известняк', amount: 15,
+    composition: { caO: 55, siO2: 2, al2O3: 0.5, mgO: 1, mnO: 0, tiO2: 0, s: 0, lossOnIgnition: 39, fe: 0.2 } }];
+  const parent = fullRecord(40, { variantName: 'Родитель' }, original);
   const leaf = fullRecord(41, { parentId: 40, variantName: 'Дочерний вариант' });
   parent.children = [leaf];
   const records = new Map([[40, parent], [41, leaf]]);
   const deleted = [];
+  const updated = [];
+  const knownFeO = 5.1234567890123;
+  const guide = { componentId: 8, componentName: 'Агломерат из справочника', userId: engineer.userId,
+    feContent: 56.25, feOContent: knownFeO, siO2Content: 7.2, al2O3Content: 2, caOContent: 6, mgOContent: 0,
+    sContent: 0.1, mnOContent: 0.2, tiO2Content: 0.3 };
+  const other = { ...guide, componentId: 10, componentName: 'Другой материал', feOContent: null, feContent: 48.45 };
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await openExport(page, ({ query, variables }) => {
     if (query.includes('login(')) return session(engineer);
     if (query.includes('blastFurnaces')) return furnaces;
     if (query.includes('referenceDefaultSettings')) return { data: { referenceDefaultSettings: preset } };
     if (query.includes('calcVariants')) return variantPage([...records.values()], variables);
     if (query.includes('calcVariantById')) return { data: { calcVariantById: records.get(variables.id) } };
-    if (query.includes('componentGuides')) return { data: { componentGuides: [{
-      componentId: 8, componentName: 'Агломерат из справочника', userId: engineer.userId,
-      feContent: 56.25, siO2Content: 7.2, al2O3Content: 2, caOContent: 6, mgOContent: 0, sContent: 0.1, mnOContent: 0.2, tiO2Content: 0.3
-    }] } };
+    if (query.includes('componentGuides')) return { data: { componentGuides: [guide, other] } };
+    if (query.includes('updateCalcVariant')) {
+      updated.push(variables.input.snapshot);
+      const saved = fullRecord(40, { variantName: parent.variantName, revision: 2, children: [leaf] }, variables.input.snapshot);
+      records.set(40, saved);
+      return { data: { updateCalcVariant: saved } };
+    }
     if (query.includes('deleteCalcVariant')) {
       deleted.push(variables);
       records.delete(variables.id);
@@ -1306,14 +1333,56 @@ test('SlagMode copies guide chemistry into the draft and deletes only the confir
   const tabs = page.getByRole('navigation', { name: 'Открытые варианты' });
   await recent.getByRole('button', { name: /Ручная запись Родитель/ }).click();
   await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Выбрать из справочника' }).click();
-  await page.getByRole('dialog', { name: 'Железорудный материал из справочника' }).getByRole('combobox', { name: 'Материал' }).selectOption('8');
-  await page.getByRole('dialog').getByRole('button', { name: 'Добавить материал' }).click();
+  const existing = page.getByRole('group', { name: 'Материал α', exact: true });
+  await expect(existing.getByRole('textbox')).toHaveCount(11);
+  for (const hidden of ['Fe₂O₃', 'P', 'Zn', 'Потери при прокаливании', 'H₂O', 'Cr', 'Влажность', 'Восстановимость']) {
+    await expect(existing.getByLabel(hidden, { exact: true })).toHaveCount(0);
+  }
+  await page.locator('summary').filter({ hasText: /^Флюсы$/ }).click();
+  const lime = page.getByRole('group', { name: 'Известняк', exact: true });
+  await expect(lime.getByRole('textbox')).toHaveCount(10);
+  await expect(lime.getByLabel('Потери при прокаливании', { exact: true })).toHaveValue('39');
+  await expect(lime.getByLabel('Fe', { exact: true })).toHaveCount(0);
+
+  const open = page.getByRole('button', { name: 'Выбрать из справочника' });
+  const picker = page.getByRole('dialog', { name: 'Железорудный материал из справочника' });
+  const apply = picker.getByRole('button', { name: 'Добавить материал' });
+  const candidate = picker.getByRole('radio', { name: /Агломерат из справочника/ });
+  const search = picker.getByRole('searchbox', { name: 'Поиск по названию' });
+  await open.click();
+  const table = picker.getByRole('region', { name: 'Составы из справочника' });
+  await expect(table.getByRole('columnheader')).toHaveCount(10);
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table.getByRole('row', { name: /Другой материал/ }).getByRole('cell').nth(1)).toHaveText('—');
+  expect(await table.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+  await expect(apply).toBeDisabled();
+  await picker.getByRole('button', { name: 'Агломерат из справочника, FeO, мас. %, 5,12', exact: true }).focus();
+  await expect(picker.getByRole('textbox', { name: 'Полное значение, %' })).toHaveValue(String(knownFeO));
+  await candidate.press('Space');
+  await expect(apply).toBeEnabled();
+  await search.fill('ДРУГОЙ');
+  await expect(candidate).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await picker.getByRole('button', { name: 'Отмена' }).click();
+  await expect(page.getByRole('group', { name: guide.componentName })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeDisabled();
+  expect(updated).toEqual([]);
+
+  await open.click();
+  await expect(search).toBeEmpty();
+  await search.fill('Агломерат');
+  await candidate.press('Space');
+  await apply.click();
   const material = page.getByRole('group', { name: 'Агломерат из справочника' });
   await expect(material.getByLabel('Fe', { exact: true })).toHaveValue('56.25');
   await expect(material.getByLabel('MgO', { exact: true })).toHaveValue('0');
   await expect(material.getByLabel('Расход', { exact: true })).toBeEmpty();
-  await expect(material.getByLabel('FeO', { exact: true })).toBeEmpty();
+  await expect(material.getByLabel('FeO', { exact: true })).toHaveValue(String(knownFeO));
+  await material.getByLabel('Расход', { exact: true }).fill('999');
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect.poll(() => updated.length).toBe(1);
+  expect(updated[0].baseline.ironOreMaterials[0]).toEqual(existingMaterial);
+  expect(updated[0].baseline.fluxes).toEqual(original.baseline.fluxes);
 
   await recent.getByRole('button', { name: /Дочерний вариант/ }).click();
   await page.getByRole('button', { name: 'Удалить', exact: true }).click();
@@ -1457,10 +1526,11 @@ test.describe('polytherm interaction', () => {
 
 test('catalogs show compact composition while retaining full keyboard, clipboard and edit values', async ({ page }) => {
   const exactFe = 52.12345678901234;
+  const exactFeO = 8.56789012345678;
   const tinySiO2 = 1.23e-9;
   let material = {
     componentId: 8, componentName: 'Материал точности', userId: engineer.userId,
-    feContent: exactFe, siO2Content: tinySiO2, al2O3Content: 5, caOContent: 12.3456,
+    feContent: exactFe, feOContent: exactFeO, siO2Content: tinySiO2, al2O3Content: 5, caOContent: 12.3456,
     mgOContent: 1, sContent: 0.01, mnOContent: 0.42, tiO2Content: 1
   };
   const edgeMaterial = { ...material, componentId: 9, componentName: 'Граничный состав',
@@ -1539,12 +1609,13 @@ test('catalogs show compact composition while retaining full keyboard, clipboard
   await materialRow.getByRole('button', { name: 'Изменить «Материал точности»' }).click();
   const edit = page.getByRole('dialog', { name: 'Изменить запись' });
   await expect(edit.getByLabel('Fe', { exact: true })).toHaveValue(String(exactFe));
+  await expect(edit.getByLabel('FeO', { exact: true })).toHaveValue(String(exactFeO));
   await expect(edit.getByLabel('SiO₂', { exact: true })).toHaveValue(String(tinySiO2));
   await edit.getByLabel('Название').fill('Материал после редактирования');
   await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(edit).toBeHidden();
   expect(updates).toHaveLength(1);
-  expect(updates[0].input).toMatchObject({ feContent: exactFe, siO2Content: tinySiO2 });
+  expect(updates[0].input).toMatchObject({ feContent: exactFe, feOContent: exactFeO, siO2Content: tinySiO2 });
 
   await navigation.getByRole('link', { name: 'Справочники', exact: true }).click();
   await page.locator('summary').filter({ hasText: 'Шлаковый режим' }).click();

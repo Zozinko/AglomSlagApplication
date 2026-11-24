@@ -9,6 +9,7 @@ public sealed class ComponentGuideOutput
     public string ComponentName { get; set; } = string.Empty;
     public int UserId { get; set; }
     public float FeContent { get; set; }
+    public float? FeOContent { get; set; }
     public float SiO2Content { get; set; }
     public float Al2O3Content { get; set; }
     public float CaOContent { get; set; }

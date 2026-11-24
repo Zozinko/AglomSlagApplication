@@ -1,0 +1,147 @@
+{
+  "catalogVersion": 2,
+  "workbook": "tests/fixtures/ref03/monthly-control.xlsx",
+  "workbookSha256": "c087500da01c7039b53101b94bbf4b0df108f80bb95e50f1ad61789008d15477",
+  "reportTemplate": "mmk-dp1-report.v1",
+  "periods": [
+    "2008-01",
+    "2025-11",
+    "2026-06"
+  ],
+  "baseline": "Soft/DBStructure/SeedData/SlagMode/Catalog/V1/component-guide.json",
+  "unit": "mass %",
+  "distance": "Sum of squared differences against V1 for the eight known fields (excluding FeO)",
+  "tieBreak": "Latest period, then rowId in ascending ordinal order",
+  "rows": [
+    {
+      "componentId": -1,
+      "candidateRowIds": [
+        "mmk.dp1.ore.af2",
+        "mmk.dp1.ore.af3"
+      ],
+      "source": {
+        "rowId": "mmk.dp1.ore.af2",
+        "period": "2008-01",
+        "cells": {
+          "feContent": "Шлак!E53",
+          "feOContent": "Шлак!E54",
+          "siO2Content": "Шлак!E56",
+          "al2O3Content": "Шлак!E57",
+          "caOContent": "Шлак!E58",
+          "mgOContent": "Шлак!E59",
+          "sContent": "Шлак!E61",
+          "mnOContent": "Шлак!E62",
+          "tiO2Content": "Шлак!E66"
+        }
+      },
+      "squaredDistance": 5.146537
+    },
+    {
+      "componentId": -2,
+      "candidateRowIds": [
+        "mmk.dp1.ore.af4"
+      ],
+      "source": {
+        "rowId": "mmk.dp1.ore.af4",
+        "period": "2008-01",
+        "cells": {
+          "feContent": "Шлак!E83",
+          "feOContent": "Шлак!E84",
+          "siO2Content": "Шлак!E86",
+          "al2O3Content": "Шлак!E87",
+          "caOContent": "Шлак!E88",
+          "mgOContent": "Шлак!E89",
+          "sContent": "Шлак!E91",
+          "mnOContent": "Шлак!E92",
+          "tiO2Content": "Шлак!E96"
+        }
+      },
+      "squaredDistance": 4.188485
+    },
+    {
+      "componentId": -3,
+      "candidateRowIds": [],
+      "fallbackReason": "no-matching-material"
+    },
+    {
+      "componentId": -4,
+      "candidateRowIds": [
+        "mmk.dp1.ore.lebedinsky-pellets"
+      ],
+      "source": {
+        "rowId": "mmk.dp1.ore.lebedinsky-pellets",
+        "period": "2026-06",
+        "cells": {
+          "feContent": "Шлак!HR173",
+          "feOContent": "Шлак!HR174",
+          "siO2Content": "Шлак!HR176",
+          "al2O3Content": "Шлак!HR177",
+          "caOContent": "Шлак!HR178",
+          "mgOContent": "Шлак!HR179",
+          "sContent": "Шлак!HR181",
+          "mnOContent": "Шлак!HR182",
+          "tiO2Content": "Шлак!HR186"
+        }
+      },
+      "squaredDistance": 0.11911899999999999
+    },
+    {
+      "componentId": -5,
+      "candidateRowIds": [
+        "mmk.dp1.ore.kachkanar-pellets"
+      ],
+      "fallbackReason": "all-candidate-analyses-zero"
+    },
+    {
+      "componentId": -6,
+      "candidateRowIds": [
+        "mmk.dp1.ore.mikhailovsky-pellets"
+      ],
+      "source": {
+        "rowId": "mmk.dp1.ore.mikhailovsky-pellets",
+        "period": "2025-11",
+        "cells": {
+          "feContent": "Шлак!HK203",
+          "feOContent": "Шлак!HK204",
+          "siO2Content": "Шлак!HK206",
+          "al2O3Content": "Шлак!HK207",
+          "caOContent": "Шлак!HK208",
+          "mgOContent": "Шлак!HK209",
+          "sContent": "Шлак!HK211",
+          "mnOContent": "Шлак!HK212",
+          "tiO2Content": "Шлак!HK216"
+        }
+      },
+      "squaredDistance": 1.467254
+    },
+    {
+      "componentId": -7,
+      "candidateRowIds": [
+        "mmk.dp1.ore.welding-slag"
+      ],
+      "fallbackReason": "all-candidate-analyses-zero"
+    },
+    {
+      "componentId": -8,
+      "candidateRowIds": [
+        "mmk.dp1.ore.korolek"
+      ],
+      "source": {
+        "rowId": "mmk.dp1.ore.korolek",
+        "period": "2008-01",
+        "cells": {
+          "feContent": "Шлак!E233",
+          "feOContent": "Шлак!E234",
+          "siO2Content": "Шлак!E236",
+          "al2O3Content": "Шлак!E237",
+          "caOContent": "Шлак!E238",
+          "mgOContent": "Шлак!E239",
+          "sContent": "Шлак!E241",
+          "mnOContent": "Шлак!E242",
+          "tiO2Content": "Шлак!E246"
+        }
+      },
+      "squaredDistance": 21.9957
+    }
+  ]
+}

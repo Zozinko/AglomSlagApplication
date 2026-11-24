@@ -1,4 +1,6 @@
 import type { AgloInput } from './aglo-input';
+import { materialKeys } from './catalog-api';
+import type { ComponentGuide } from './slag-types';
 import type { WorkspaceApi } from './workspace-api';
 
 export type AgloSummary = {
@@ -33,20 +35,6 @@ export type AgloResult = Record<keyof typeof agloTotals, number> & {
 
 export type AgloSnapshot = AgloSummary & { input: AgloInput; result: AgloResult };
 export type AgloCalculation = { input: AgloInput; result: AgloResult };
-
-type AgloMaterial = {
-  componentId: number;
-  userId: number;
-  componentName: string;
-  feContent: number;
-  siO2Content: number;
-  al2O3Content: number;
-  caOContent: number;
-  mgOContent: number;
-  sContent: number;
-  mnOContent: number;
-  tiO2Content: number;
-};
 
 const summary = 'id userId name parentId createdAt';
 const inputFields = `compositionOfCokeAsh { fe caO siO2 al2O3 mgO p }
@@ -99,11 +87,11 @@ export function createAgloApi(api: Pick<WorkspaceApi, 'request'>, syncUser: () =
       }`, { name, input, calculationReceipt: result.calculationReceipt, parentId });
     },
     saveMaterial({ input, result }: AgloCalculation, name: string | null) {
-      return graph<AgloMaterial>('saveAglomMaterial', `mutation SaveAglomMaterial(
+      return graph<ComponentGuide>('saveAglomMaterial', `mutation SaveAglomMaterial(
         $input: CalculateAglomInput!, $calculationReceipt: String!, $name: String
       ) {
         saveAglomMaterial(input: $input, calculationReceipt: $calculationReceipt, name: $name) {
-          componentId userId componentName feContent siO2Content al2O3Content caOContent mgOContent sContent mnOContent tiO2Content
+          componentId userId componentName ${materialKeys.join(' ')}
         }
       }`, { input, calculationReceipt: result.calculationReceipt, name });
     },

@@ -102,6 +102,7 @@ public partial class SlagModeQueryService
             ComponentName = input.ComponentName,
             UserId = _actor.UserId,
             FeContent = input.FeContent,
+            FeOContent = input.FeOContent,
             SiO2Content = input.SiO2Content,
             Al2O3Content = input.Al2O3Content,
             CaOContent = input.CaOContent,
@@ -125,6 +126,7 @@ public partial class SlagModeQueryService
         ValidateComponentGuide(input);
         component.ComponentName = input.ComponentName;
         component.FeContent = input.FeContent;
+        if (input.FeOContent is { } feO) component.FeOContent = feO;
         component.SiO2Content = input.SiO2Content;
         component.Al2O3Content = input.Al2O3Content;
         component.CaOContent = input.CaOContent;
@@ -356,6 +358,7 @@ public partial class SlagModeQueryService
     {
         ValidateName(input.ComponentName);
         ValidatePercentage(input.FeContent, nameof(input.FeContent));
+        if (input.FeOContent is { } feO) ValidatePercentage(feO, nameof(input.FeOContent));
         ValidatePercentage(input.SiO2Content, nameof(input.SiO2Content));
         ValidatePercentage(input.Al2O3Content, nameof(input.Al2O3Content));
         ValidatePercentage(input.CaOContent, nameof(input.CaOContent));

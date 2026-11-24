@@ -597,7 +597,7 @@ export function SlagWorkspace({
             {views.map(([key, title]) => <button key={key} type="button" aria-current={key === active.view ? 'true' : undefined}
               onClick={() => changeTab(active.key, current => ({ ...current, view: key }))}>{title}</button>)}
           </nav>
-          {active.view === 'input' && <SlagEditor tab={active} furnaces={furnaces} api={api} syncUser={syncUser} active={workspaceActive}
+          {active.view === 'input' && <SlagEditor tab={active} furnaces={furnaces} api={api} syncUser={syncUser} active={workspaceActive && !signingOut}
             onEdit={(path, value, kind) => changeTab(active.key, current => editField(current, path, value, kind))}
             onMetadata={(field, value) => changeTab(active.key, current => current.pending === 'save' ? current : editDraftMetadata(current, field, value))}
             onMaterial={(group, index, guide) => changeTab(active.key, current => editMaterials(current, group, index, guide))} />}

@@ -89,7 +89,7 @@
 .slag-material-main {
   display: grid;
   align-items: end;
-  grid-template-columns: minmax(130px, 2fr) repeat(3, minmax(100px, 1fr)) auto;
+  grid-template-columns: minmax(130px, 2fr) minmax(100px, 1fr) auto;
   gap: 9px;
   margin-bottom: 10px;
 }
