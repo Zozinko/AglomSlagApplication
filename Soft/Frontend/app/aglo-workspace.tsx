@@ -71,7 +71,7 @@ export function AgloWorkspace({ api: transport, user, active, signingOut, syncUs
   const historyRequest = useRef(0);
   const snapshotRequest = useRef(0);
   const recalculationLock = useRef<number | null>(null);
-  const nextRow = useRef(1);
+  const nextRow = useRef(draft.chargeComponents.length);
   const calcLock = useRef(false);
   const writeLock = useRef(false);
   const mounted = useRef(false);

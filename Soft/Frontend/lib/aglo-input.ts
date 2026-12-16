@@ -1,3 +1,5 @@
+import defaultCalculation from '../../../requests/examples/CalculateAglom.variables.json';
+
 type NumericField<Key extends string = string> = {
   key: Key;
   label: string;
@@ -75,16 +77,17 @@ export function applyChargeComponent(row: AgloDraft['chargeComponents'][number],
   return { ...row, ...composition, name: component.name };
 }
 
-export function agloDraft(input?: AgloInput): AgloDraft {
+// Use the published standard input without depending on a visible database record.
+export function agloDraft(input: AgloInput = defaultCalculation.input as AgloInput): AgloDraft {
   return {
-    compositionOfCokeAsh: draftFields(cokeAshFields, input?.compositionOfCokeAsh),
-    compositionOfCoke: draftFields(cokeFields, input?.compositionOfCoke),
+    compositionOfCokeAsh: draftFields(cokeAshFields, input.compositionOfCokeAsh),
+    compositionOfCoke: draftFields(cokeFields, input.compositionOfCoke),
     fluxAdditions: {
-      limestone: draftFields(fluxFields, input?.fluxAdditions.limestone),
-      dolomite: draftFields(fluxFields, input?.fluxAdditions.dolomite)
+      limestone: draftFields(fluxFields, input.fluxAdditions.limestone),
+      dolomite: draftFields(fluxFields, input.fluxAdditions.dolomite)
     },
-    aglomParameters: { ...draftFields(parameterFields, input?.aglomParameters), fluxType: input?.aglomParameters.fluxType ?? 'LIMESTONE' },
-    chargeComponents: input ? input.chargeComponents.map((component, index) => chargeDraft(index, component)) : [chargeDraft(0)]
+    aglomParameters: { ...draftFields(parameterFields, input.aglomParameters), fluxType: input.aglomParameters.fluxType },
+    chargeComponents: input.chargeComponents.map((component, index) => chargeDraft(index, component))
   };
 }
 

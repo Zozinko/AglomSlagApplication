@@ -6,6 +6,7 @@
 !Soft/ReportImport/**
 !Soft/MathLibs/**
 !Soft/Frontend/**
+!requests/examples/CalculateAglom.variables.json
 !examples/import/monthly-xlsx/monthly-control.xlsx
 !examples/import/monthly-json/monthly-2008-01.json
 

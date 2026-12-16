@@ -7,6 +7,7 @@ RUN npm ci
 
 COPY Soft/Frontend/ ./
 COPY Soft/AglomSlagServer/wwwroot/ ../AglomSlagServer/wwwroot/
+COPY requests/examples/CalculateAglom.variables.json /repo/requests/examples/
 COPY examples/import/monthly-xlsx/monthly-control.xlsx /repo/examples/import/monthly-xlsx/
 COPY examples/import/monthly-json/monthly-2008-01.json /repo/examples/import/monthly-json/
 RUN npm run build

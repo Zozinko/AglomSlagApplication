@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'Asia/Yekaterinburg' });
 
+const { input: defaultInput } = JSON.parse(readFileSync(new URL('../../../requests/examples/CalculateAglom.variables.json', import.meta.url), 'utf8'));
 const origin = 'http://aglo.test';
 const engineer = { userId: 12, userName: 'Инженер', userEmail: 'engineer@example.test', admin: false };
 const admin = { userId: 7, userName: 'Администратор', userEmail: 'admin@example.test', admin: true };
@@ -93,6 +95,63 @@ async function save(page, title, name, initialName) {
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
 }
 
+test('FE-AGLO-DEFAULTS-01: independent drafts calculate the published input immediately and reset after edits', async ({ page }) => {
+  const calculated = [];
+  await setup(page, 'aglo', (query, vars) => {
+    if (query.includes('aglomCalculations(')) return agloPage([], vars);
+    if (query.includes('calculateAglom(')) {
+      calculated.push(vars.input);
+      return data('calculateAglom', result);
+    }
+  });
+  await login(page);
+  const draft = page.locator('.aglo-draft');
+  const basicity = draft.getByLabel('Основность CaO/SiO₂');
+  const inputTab = draft.getByRole('tab', { name: 'Ввод' });
+  const resultsTab = draft.getByRole('tab', { name: 'Результаты' });
+  const calculate = draft.getByRole('button', { name: 'Рассчитать', exact: true });
+  await expect(page.getByText('Сохранённых расчётов пока нет.')).toBeVisible();
+  expect(calculated).toEqual([]);
+  await calculate.click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  expect(calculated).toEqual([defaultInput]);
+
+  await inputTab.click();
+  await basicity.fill('2.345');
+  await calculate.click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  expect(calculated[1]).toEqual({ ...defaultInput, aglomParameters: { ...defaultInput.aglomParameters, basicity: 2.345 } });
+  await inputTab.click();
+  const firstName = draft.getByRole('group', { name: 'Компонент 1', exact: true }).getByLabel('Название');
+  const firstInput = await firstName.elementHandle();
+  await draft.getByRole('button', { name: 'Добавить компонент', exact: true }).click();
+  await expect(draft.getByRole('group', { name: 'Компонент 2', exact: true }).getByLabel('Название')).toBeEmpty();
+  await expect(firstName).toHaveValue(defaultInput.chargeComponents[0].name);
+  expect(await firstInput.evaluate(element => element.isConnected)).toBe(true);
+
+  const cancel = draft.getByRole('button', { name: 'Отменить черновик', exact: true });
+  page.once('dialog', dialog => dialog.dismiss());
+  await cancel.click();
+  await expect(basicity).toHaveValue('2.345');
+  await expect(draft.getByRole('group', { name: 'Компонент 2', exact: true })).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await cancel.click();
+  await expect(basicity).toHaveValue(String(defaultInput.aglomParameters.basicity));
+  await expect(draft.getByRole('group', { name: 'Компонент 2', exact: true })).toHaveCount(0);
+  await calculate.click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  expect(calculated[2]).toEqual(defaultInput);
+
+  page.once('dialog', dialog => dialog.accept());
+  await draft.getByRole('button', { name: 'Новый расчёт', exact: true }).click();
+  await expect(inputTab).toHaveAttribute('aria-selected', 'true');
+  await calculate.click();
+  await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
+  expect(calculated).toEqual([defaultInput,
+    { ...defaultInput, aglomParameters: { ...defaultInput.aglomParameters, basicity: 2.345 } },
+    defaultInput, defaultInput]);
+});
+
 test('Aglo calculates the full input, saves the result and material separately, and keeps branches independent', async ({ page }) => {
   const rows = [row(-1, 'Готовый пример')];
   const inputs = new Map([[-1, input]]);
@@ -144,6 +203,7 @@ test('Aglo calculates the full input, saves the result and material separately, 
   const calculate = draft.getByRole('button', { name: 'Рассчитать', exact: true });
   const saveHistory = draft.getByRole('button', { name: 'Сохранить историю' });
   const saveMaterial = draft.getByRole('button', { name: 'Сохранить в справочник' });
+  await basicity.fill('');
   await calculate.click();
   await expect(basicity).toHaveAttribute('aria-invalid', 'true');
   await expect(inputTab).toHaveAttribute('aria-selected', 'true');
@@ -161,6 +221,7 @@ test('Aglo calculates the full input, saves the result and material separately, 
   await expect(example.getByRole('heading', { name: 'Сохранённый результат' })).toBeVisible();
   expect(calculated).toEqual([input, input]);
   expect(writes).toEqual([]);
+  page.once('dialog', dialog => dialog.accept());
   await example.getByRole('button', { name: 'Редактировать копию' }).click();
   await calculate.click();
   await expect(resultsTab).toHaveAttribute('aria-selected', 'true');
@@ -384,7 +445,7 @@ test('Aglo paginates and navigates branches on a narrow screen, and clears the w
   releaseRead();
   await lateResponse;
   await expect(page.getByRole('region', { name: firstBranch.name, exact: true })).toHaveCount(0);
-  await expect(basicity).toBeEmpty();
+  await expect(basicity).toHaveValue(String(defaultInput.aglomParameters.basicity));
 });
 
 test('FE-AGLO-EDIT-02: an administrator edits a foreign leaf as a new child of that leaf', async ({ page }) => {
